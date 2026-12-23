@@ -1,0 +1,14 @@
+[package]
+name = "kermode"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+naiad = "=0.2.1"
+naiad-core = "=0.2.1"
+naiad-raster = "=0.2.1"
+serde_json = "1"
+tiny_http = "0.12"
+webbrowser = "1"
+clap = {version="4", features=["derive"]}
+roxmltree = "0.21"

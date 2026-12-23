@@ -1,0 +1,602 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const icons = {
+  edit: "M14 5l5 5M4 20l5-1L21 7a2 2 0 00-5-5L4 14z",
+  folder: "M3 19V5a1 1 0 011-1h6l2 3h8a1 1 0 011 1v2M3 19l3-9h16l-3 10H4z",
+  grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  download: "M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 002 2h14a2 2 0 002-2v-4",
+  down: "M6 9l6 6 6-6",
+  code: "M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16",
+  sliders:
+    "M3 7h3m5 0h10M3 17h10m5 0h3M6 7a2.5 2.5 0 105 0 2.5 2.5 0 10-5 0M13 17a2.5 2.5 0 105 0 2.5 2.5 0 10-5 0",
+  undo: "M9 5l-6 6 6 6M3 11h11q7 0 7 8",
+  redo: "M15 5l6 6-6 6m6-6H10q-7 0-7 8",
+  copy: "M9 9h12v12H9z M15 6V3H3v12h3",
+  eye: "M2 12Q12-5 22 12Q12 29 2 12Z M9 12a3 3 0 106 0 3 3 0 10-6 0",
+  expand: "M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5",
+  collapse: "M3 8h5V3m8 0v5h5M3 16h5v5m8 0v-5h5",
+  minus: "M5 12h14",
+  plus: "M5 12h14M12 5v14",
+  fit: "M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M8 8h8v8H8z",
+  check: "M22 12a10 10 0 11-20 0 10 10 0 1120 0M7 12l3.5 3.5L17 9",
+  close: "M5 5l14 14M19 5L5 19",
+};
+const icon = (name) =>
+  '<svg viewBox="0 0 24 24" width="100%" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+  icons[name] +
+  '"/></svg>';
+document
+  .querySelectorAll("[data-icon]")
+  .forEach((i) => (i.innerHTML = icon(i.dataset.icon)));
+const colors = {
+  bloom: "9068f5 54ccb1 f5bc5c",
+  default: "6067d8 b0bafa e0e2ff",
+  dark: "292a42 666ac1 b7b8ee",
+  forest: "378352 99c982 dcecc2",
+  neutral: "48484e 999aa1 d6d6d8",
+  base: "ad815f deb791 fff2dc",
+  neo: "5373a8 81c0ed c0eaff",
+  "neo-dark": "142943 486899 9bbde9",
+  classic: "8c60cc dcd4ff fff4b9",
+  "classic-dark": "212333 7577aa c4bdec",
+  redux: "5f6b7a aebaca e0e5ea",
+  "redux-color": "3143cb fe7982 fcbd62",
+  "redux-dark": "161821 43495d 8490ac",
+  "redux-dark-color": "242132 8254ee fdac7e",
+};
+const source = $("source"),
+  canvas = $("canvas"),
+  drawing = $("drawing"),
+  dialog = document.querySelector("dialog");
+let examples,
+  nativeExamples,
+  showingNative,
+  theme = "bloom",
+  timer,
+  version = 0,
+  notice,
+  width = 0,
+  height = 0,
+  scale = 1,
+  dx = 0,
+  dy = 0,
+  auto = true;
+let historyStack = [],
+  step = -1,
+  nodes = [],
+  lastEdit = 0;
+function toast(text) {
+  clearTimeout(notice);
+  $("toast").textContent = text;
+  $("toast").hidden = false;
+  notice = setTimeout(() => ($("toast").hidden = true), 2100);
+}
+function save() {
+  try {
+    localStorage.setItem(
+      "draft",
+      JSON.stringify({ source: source.value, theme, name: $("name").value }),
+    );
+  } catch {
+    toast("Browser storage unavailable. Export your source to save it.");
+  }
+}
+function record(group = false) {
+  const now = Date.now();
+  if (!group || now - lastEdit > 450) step++;
+  historyStack[step] = {
+    source: source.value,
+    name: $("name").value,
+    theme,
+    caret: source.selectionStart,
+  };
+  historyStack.length = step + 1;
+  if (step > 150) {
+    historyStack.shift();
+    step--;
+  }
+  lastEdit = group ? now : 0;
+  update();
+}
+function travel(delta) {
+  const entry = historyStack[step + delta];
+  if (!entry) return;
+  step += delta;
+  lastEdit = 0;
+  theme = entry.theme;
+  $("name").value = entry.name;
+  source.value = entry.source;
+  source.setSelectionRange(entry.caret, entry.caret);
+  update();
+}
+$("undo").onclick = () => travel(-1);
+$("redo").onclick = () => travel(1);
+$("name").oninput = save;
+$("name").onchange = () => record();
+$("name").onkeydown = (e) => {
+  if (e.key === "Enter") e.target.blur();
+};
+// Same explicit header rule as native::matches. Also works during invalid edits.
+function isNative() {
+  const header = source.value
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line && !line.startsWith("//"));
+  return header?.split(/\s+/)[0] === "kermode";
+}
+function update() {
+  const native = isNative();
+  const language = native ? "Kermode" : "Mermaid";
+  $("syntax").textContent = language;
+  $("syntax").classList.toggle("native", native);
+  $("sourceExport").dataset.ext = native ? "kmd" : "mmd";
+  $("sourceExport").firstChild.textContent = language + " ";
+  $("guide").textContent = native
+    ? "Use the theme picker to change chart colors. Kermode flows also support per-node styles and placement."
+    : "Use Mermaid configuration in the code for custom colors and layout.";
+
+  save();
+  paint();
+  showTheme();
+  $("undo").disabled = step === 0;
+  $("redo").disabled = step === historyStack.length - 1;
+  clearTimeout(timer);
+  const id = ++version;
+  $("status").textContent = "Rendering…";
+  setValid(false);
+  timer = setTimeout(() => preview(id), 140);
+}
+function setValid(ok) {
+  document
+    .querySelectorAll("#exports button:not(#sourceExport)")
+    .forEach((b) => (b.disabled = !ok));
+  $("apply").disabled = !ok;
+  $("live").classList.toggle("stale", !ok);
+  $("live").textContent = ok ? "Live" : "Paused";
+  document.querySelector("footer i").style.color = ok ? "" : "#d89126";
+}
+function sync() {
+  $("highlight").scrollTop = $("nums").scrollTop = source.scrollTop;
+  $("highlight").scrollLeft = source.scrollLeft;
+  const lines = source.value.slice(0, source.selectionStart).split("\n");
+  $("cursor").textContent =
+    "Ln " + lines.length + ", Col " + (lines.at(-1).length + 1);
+  const css = getComputedStyle(source);
+  $("line").style.top =
+    parseFloat(css.paddingTop) +
+    (lines.length - 1) * parseFloat(css.lineHeight) -
+    source.scrollTop +
+    "px";
+}
+function paint() {
+  const lines = source.value.split("\n");
+  $("nums").textContent = lines.map((_, i) => i + 1).join("\n") + "\n ";
+  const pattern = isNative()
+    ? /\/\/.*$|"(?:\\.|[^"\\])*"|\b(?:kermode|flow|sequence|pie|timeline|bar|line|title|layout|grid|up|down|left|right|component|style|place|gap|links|fill|stroke|text|box|node|diamond|database|pill|circle|actor)\b|[-=]>|#[a-fA-F0-9]{6}|\b[A-Z]\b/g
+    : /%%.*$|\b(?:flowchart|graph|sequenceDiagram|stateDiagram|classDiagram|erDiagram|gantt|mindmap|pie|journey|gitGraph|TD|TB|LR|RL|BT|classDef|style|subgraph|end|participant|title|section|class|state|actor)\b|\|[^|]*\||[-.=]+>|\b[A-Z]\b|[()[\]{}]|"[^"]*"/g;
+  $("highlight").innerHTML =
+    lines
+      .map((line) =>
+        line
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replace(pattern, (token) => {
+            const cls =
+              token.startsWith("%%") || token.startsWith("//")
+                ? "comment"
+                : token.startsWith("|") ||
+                    token.startsWith('"') ||
+                    token.startsWith("#")
+                  ? "tag"
+                  : /^[A-Z]$/.test(token)
+                    ? "id"
+                    : /^\w/.test(token)
+                      ? "kw"
+                      : "sym";
+            return '<span class="' + cls + '">' + token + "</span>";
+          }),
+      )
+      .join("\n") + "\n ";
+  sync();
+}
+source.oninput = () => record(true);
+source.onscroll = source.onselect = source.onclick = source.onkeyup = sync;
+source.onkeydown = (e) => {
+  if ((e.ctrlKey || e.metaKey) && ["z", "y"].includes(e.key.toLowerCase())) {
+    e.preventDefault();
+    travel(e.shiftKey || e.key === "y" ? 1 : -1);
+  } else if (e.key === "Tab" || e.key === "Enter") {
+    e.preventDefault();
+    const indent = source.value
+      .slice(0, source.selectionStart)
+      .split("\n")
+      .at(-1)
+      .match(/^ */)[0];
+    source.setRangeText(
+      e.key === "Tab" ? "    " : "\n" + indent,
+      source.selectionStart,
+      source.selectionEnd,
+      "end",
+    );
+    record();
+    const line = parseFloat($("line").style.top);
+    if (line > source.clientHeight - 32) source.scrollTop += 32;
+  }
+};
+async function request(format) {
+  const response = await fetch("/render", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ source: source.value, theme, format }),
+  });
+  if (!response.ok) throw Error(await response.text());
+  return response;
+}
+async function preview(id) {
+  try {
+    const data = await (await request()).json();
+    if (id !== version) return;
+    const svg = new DOMParser().parseFromString(
+      data.svg,
+      "image/svg+xml",
+    ).documentElement;
+    const box = svg.getAttribute("viewBox").split(/[ ,]/).map(Number);
+    width = box[2];
+    height = box[3];
+    if (drawing.src) URL.revokeObjectURL(drawing.src);
+    drawing.src = URL.createObjectURL(
+      new Blob([data.svg], { type: "image/svg+xml" }),
+    );
+    drawing.hidden = false;
+    canvas.style.backgroundColor = data.background || "";
+    $("error").hidden = true;
+    $("status").textContent = data.warnings.length
+      ? data.warnings[0]
+      : "Valid syntax";
+    $("status").title = data.warnings.join("\n");
+    setValid(true);
+    refreshNodes(svg, data.kind, data.placeable);
+    layout();
+  } catch (e) {
+    if (id !== version) return;
+    setValid(false);
+    $("status").textContent = "Check diagram code";
+    $("error").textContent = e.message;
+    $("error").hidden = false;
+    $("custom").hidden = true;
+  }
+}
+function layout() {
+  if (!width || !height) return;
+  const h = canvas.clientHeight,
+    w = canvas.clientWidth;
+  if (auto) {
+    scale = Math.min(1.25, (w - 32) / width, (h - 91) / height);
+    dx = dy = 0;
+  }
+  scale = Math.max(0.001, scale);
+  Object.assign(drawing.style, {
+    width: width * scale + "px",
+    height: height * scale + "px",
+    left: w / 2 + dx + "px",
+    top: h / 2 - 25 + dy + "px",
+  });
+  $("zoom").textContent = Math.round(scale * 100) + "%";
+}
+function zoom(value) {
+  auto = false;
+  scale = Math.min(8, Math.max(0.001, value));
+  layout();
+}
+$("minus").onclick = () => zoom(scale / 1.2);
+$("plus").onclick = () => zoom(scale * 1.2);
+$("zoom").onclick = () => {
+  dx = dy = 0;
+  zoom(1);
+};
+$("fit").onclick = () => {
+  auto = true;
+  layout();
+};
+new ResizeObserver(layout).observe(canvas);
+canvas.onwheel = (e) => {
+  e.preventDefault();
+  zoom(scale * Math.exp(-e.deltaY * 0.0015));
+};
+canvas.onpointerdown = (e) => {
+  if (e.target !== canvas) return;
+  canvas.setPointerCapture(e.pointerId);
+  auto = false;
+  canvas.style.cursor = "grabbing";
+  const x = e.clientX - dx,
+    y = e.clientY - dy;
+  canvas.onpointermove = (ev) => {
+    dx = ev.clientX - x;
+    dy = ev.clientY - y;
+    layout();
+  };
+};
+canvas.onlostpointercapture = () => {
+  canvas.onpointermove = null;
+  canvas.style.cursor = "";
+};
+$("split").onpointerdown = (e) => {
+  e.target.setPointerCapture(e.pointerId);
+  e.target.onpointermove = (ev) =>
+    document.documentElement.style.setProperty(
+      "--left",
+      Math.min(70, Math.max(27, (ev.clientX / innerWidth) * 100)) + "%",
+    );
+};
+$("split").onlostpointercapture = () => {
+  $("split").onpointermove = null;
+};
+$("expand").onclick = () => {
+  const full = document.querySelector("main").classList.toggle("full");
+  $("expand").firstChild.innerHTML = icon(full ? "collapse" : "expand");
+};
+function tab(style) {
+  $("settings").hidden = !style;
+  $("editor").hidden = style;
+  $("code").classList.toggle("active", !style);
+  $("style").classList.toggle("active", style);
+  if (!style) sync();
+}
+$("code").onclick = () => tab(false);
+$("style").onclick = () => tab(true);
+function swatch(key) {
+  return (
+    '<span class="swatch">' +
+    colors[key]
+      .split(" ")
+      .map((c) => '<b style="background:#' + c + '"></b>')
+      .join("") +
+    "</span>" +
+    key
+      .split("-")
+      .map((s) => s[0].toUpperCase() + s.slice(1))
+      .join(" ")
+  );
+}
+for (const key of Object.keys(colors)) {
+  for (const box of ["themes", "presets"]) {
+    const b = document.createElement("button");
+    b.innerHTML = swatch(key);
+    b.dataset.key = key;
+    b.onclick = () => {
+      theme = key;
+      record();
+      menus();
+    };
+    $(box).append(b);
+  }
+}
+function showTheme() {
+  $("theme").innerHTML =
+    swatch(theme) + '<i data-icon="down">' + icon("down") + "</i>";
+  document
+    .querySelectorAll("[data-key]")
+    .forEach((b) => b.classList.toggle("chosen", b.dataset.key === theme));
+}
+function refreshNodes(svg, kind, placeable) {
+  $("position").hidden = !placeable;
+  const last = $("node").value;
+  nodes =
+    kind === "flowchart"
+      ? [...svg.querySelectorAll("g[data-id]")].filter(
+          (g) => !g.classList.length || g.classList.contains("node"),
+        )
+      : [];
+  $("custom").hidden = !nodes.length;
+  $("guide").hidden = !!nodes.length;
+  $("node").replaceChildren(
+    ...nodes.map(
+      (g) => new Option(g.dataset.id + " · " + g.textContent, g.dataset.id),
+    ),
+  );
+  if (nodes.some((g) => g.dataset.id === last)) $("node").value = last;
+  if (nodes.length) readNode();
+}
+function readNode() {
+  const g = nodes[$("node").selectedIndex],
+    shape = g.firstElementChild;
+  const xy = g.getAttribute("transform")?.match(/translate\(([^,]+),([^)]+)\)/);
+  if (xy) {
+    $("x").value = Math.round(+xy[1]);
+    $("y").value = Math.round(+xy[2]);
+  }
+  const c = [
+    shape.getAttribute("fill") || g.getAttribute("fill"),
+    shape.getAttribute("stroke") || g.getAttribute("stroke"),
+    g.querySelector("text")?.getAttribute("fill") ||
+      g.parentElement.getAttribute("fill"),
+  ];
+  ["fill", "stroke", "ink"].forEach((key, i) => {
+    $(key).value = /^#[0-9a-f]{6}$/i.test(c[i]) ? c[i] : "#222222";
+  });
+  for (const k of ["x", "y", "fill", "stroke", "ink"])
+    $(k).dataset.old = $(k).value;
+}
+$("node").onchange = readNode;
+function apply(reset) {
+  const id = $("node").value;
+  const changed = (k) => $(k).dataset.old !== $(k).value;
+  let lines = source.value.split("\n");
+  if (isNative()) {
+    const remove = (instruction) =>
+      lines.filter((l) => {
+        const [key, name] = l.trim().split(/\s+/);
+        return key !== instruction || name !== id;
+      });
+    if (reset || ["fill", "stroke", "ink"].some(changed)) {
+      lines = remove("style");
+      if (!reset)
+        lines.push(
+          `style ${id} fill ${$("fill").value} stroke ${$("stroke").value} text ${$("ink").value}`,
+        );
+    }
+    if (reset || changed("x") || changed("y")) {
+      lines = remove("place");
+      if (!reset) lines.push(`place ${id} ${$("x").value} ${$("y").value}`);
+    }
+    source.value = lines.join("\n");
+    record();
+    return;
+  }
+  if (reset || ["fill", "stroke", "ink"].some(changed)) {
+    lines = lines.filter((l) => !l.trim().startsWith("style " + id + " "));
+    if (!reset)
+      lines.push(
+        "    style " +
+          id +
+          " fill:" +
+          $("fill").value +
+          ",stroke:" +
+          $("stroke").value +
+          ",color:" +
+          $("ink").value,
+      );
+  }
+  if (reset || changed("x") || changed("y")) {
+    lines = lines.filter((l) => !l.trim().startsWith("%% @place " + id + " "));
+    if (!reset)
+      lines.push(
+        "    %% @place " + id + " " + $("x").value + " " + $("y").value,
+      );
+  }
+  source.value = lines.join("\n");
+  record();
+}
+$("apply").onclick = () => apply(false);
+$("reset").onclick = () => apply(true);
+function menus(except) {
+  for (const id of ["themes", "exports"])
+    if (id !== except) $(id).hidden = true;
+}
+for (const [trigger, popup] of [
+  ["export", "exports"],
+  ["theme", "themes"],
+]) {
+  $(trigger).onclick = () => {
+    menus(popup);
+    $(popup).hidden = !$(popup).hidden;
+  };
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".drop")) menus();
+});
+document.onkeydown = (e) => {
+  if (e.key === "Escape") {
+    menus();
+    if (document.querySelector("main.full")) $("expand").click();
+  }
+};
+$("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(source.value);
+    toast("Code copied");
+  } catch {
+    tab(false);
+    source.select();
+    toast("Code selected. Use your copy shortcut.");
+  }
+};
+function loadSource(name, text) {
+  $("name").value = name;
+  source.value = text;
+  source.setSelectionRange(0, 0);
+  auto = true;
+  tab(false);
+  record();
+  source.scrollTop = source.scrollLeft = 0;
+}
+$("open").onclick = () => $("file").click();
+$("file").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  e.target.value = "";
+  if (f.size > 1048576) return toast("Choose a file under 1 MiB");
+  loadSource(f.name.replace(/\.[^.]+$/, ""), await f.text());
+};
+function selectLanguage(native) {
+  showingNative = native;
+  $("search").value = "";
+  $("mermaidTemplates").setAttribute("aria-pressed", !native);
+  $("nativeTemplates").setAttribute("aria-pressed", native);
+  $("hint").textContent = native
+    ? "Start with “kermode” and connect nodes with A -> B. Save as .kmd."
+    : "Use any supported Mermaid header and save as .mmd.";
+  list();
+}
+$("nativeTemplates").onclick = () => selectLanguage(true);
+$("mermaidTemplates").onclick = () => selectLanguage(false);
+$("syntax").onclick = $("templates").onclick = () => {
+  selectLanguage(isNative());
+  dialog.showModal();
+  $("search").focus();
+};
+$("close").onclick = () => dialog.close();
+function list() {
+  $("list").replaceChildren();
+  for (const [key, text] of Object.entries(
+    showingNative ? nativeExamples : examples,
+  )) {
+    if (
+      !(key + " " + text.split("\n")[0])
+        .toLowerCase()
+        .includes($("search").value.toLowerCase())
+    )
+      continue;
+    const b = document.createElement("button");
+    b.textContent = key;
+    b.onclick = () => {
+      dialog.close();
+      loadSource(key === "Flowchart" ? "Order fulfillment" : key, text);
+    };
+    $("list").append(b);
+  }
+  if (!$("list").children.length)
+    $("list").textContent = "No matching templates";
+}
+$("search").oninput = list;
+document.querySelectorAll("[data-ext]").forEach(
+  (b) =>
+    (b.onclick = async () => {
+      menus();
+      const ext = b.dataset.ext;
+      const name =
+        $("name")
+          .value.trim()
+          .replace(/[^\p{L}\p{N} _-]/gu, "") || "diagram";
+      try {
+        const blob =
+          ext === "mmd" || ext === "kmd"
+            ? new Blob([source.value], { type: "text/plain" })
+            : await (await request(ext)).blob();
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = name + "." + ext;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      } catch (e) {
+        toast(e.message);
+      }
+    }),
+);
+async function start() {
+  [examples, nativeExamples] = await Promise.all(
+    ["/examples", "/examples/kermode"].map((url) =>
+      fetch(url).then((response) => response.json()),
+    ),
+  );
+  let draft;
+  try {
+    draft = JSON.parse(localStorage.getItem("draft"));
+  } catch {}
+  theme = Object.hasOwn(colors, draft?.theme) ? draft.theme : "bloom";
+  loadSource(
+    draft?.name ?? "Order fulfillment",
+    draft?.source ?? examples.Flowchart,
+  );
+}
+start().catch((e) => toast(e.message));

@@ -1,0 +1,11 @@
+{
+  "Flow": "kermode flow\nlayout down\n\n// Reuse the same shape and colors\ncomponent task box fill #ffe8ed stroke #ed768c\n\npill start \"Order placed\"\ndiamond ready \"In stock?\"\ntask ship \"Ship order\"\ntask notify \"Notify customer\"\ndatabase db \"Orders\"\n\nstart -> ready\nready -> ship \"Yes\"\nready -> notify \"No\"\nship -> db\nnotify -> db",
+  "Quick start": "kermode\nlayout right\nPlan -> Build -> Ship",
+  "Grid": "kermode flow\nlayout grid 2\ngap 80\n\nbox ui \"Storefront\"\nbox api \"Order service\"\ncircle user \"Buyer\"\ndatabase db \"Orders\"\n\nuser -> ui -> api -> db\nstyle api fill #eee8ff stroke #8960ed text #5834af",
+  "Placement": "kermode flow\nlinks #8265cb\npill start \"Submit\"\nbox review \"Review\"\npill done \"Publish\"\n\nplace start 100 80\nplace review 340 190\nplace done 580 80\n\nstart -> review => done",
+  "Sequence": "kermode sequence\nactor app \"Mobile app\"\nactor store \"Store\"\nactor bank \"Bank\"\n\napp -> store \"Place order\"\nstore -> bank \"Charge card\"\nbank => store \"Approved\"\nstore => app \"Show receipt\"",
+  "Pie": "kermode pie\ntitle \"Orders by channel\"\n\"Online\" 62\n\"Retail\" 27\n\"Phone\" 11",
+  "Bar": "kermode bar\ntitle \"Weekly orders\"\n\"Week 1\" 140\n\"Week 2\" 210\n\"Week 3\" 165\n\"Week 4\" 240",
+  "Line": "kermode line\ntitle \"Visits\"\n\"Mon\" 60\n\"Tue\" 114\n\"Wed\" 98\n\"Thu\" 130\n\"Fri\" 174",
+  "Timeline": "kermode timeline\ntitle \"Store launch\"\n\"January\" \"Plan the catalog\"\n\"March\" \"Invite testers\"\n\"May\" \"Open the store\""
+}

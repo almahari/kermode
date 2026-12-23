@@ -1,0 +1,794 @@
+Third-party notices for naiad
+=============================
+
+naiad is a Rust port of Mermaid v13. Its own code is under the MIT License in LICENSE. The
+projects below are the sources it ports. Each ported file starts with a header that names
+the upstream file it came from and whose copyright applies.
+
+When you port another upstream file, give it such a header, and if it comes from a project
+not listed here, add that project and its license below.
+
+
+Mermaid
+-------
+
+naiad ports Mermaid v13 (https://github.com/mermaid-js/mermaid-v13), from the npm packages
+`mermaid`, `@mermaid-js/core` and `@mermaid-js/diagram-*` at the version pinned in
+conformance/UPSTREAM_VERSION (currently 13.0.0). Ported so far:
+
+  @mermaid-js/core           src/preprocess (including the YAML reader), src/parser-kit,
+                             src/text (measuring, label wrapping and markdown labels),
+                             src/svg (writer, escape, path, style checks, URL checks),
+                             src/layout (types, units, the layered engine, compound
+                             layout), src/theme (the theme, colour maths, and the values of
+                             the default `redux-color` theme)
+  @mermaid-js/diagram-pie    the lexer, parser, layout, arc geometry and renderer
+  @mermaid-js/diagram-flowchart
+                             the lexer, parser, model, shape names and the renderer
+                             (nesting, shapes, edges, assets, prepare, render)
+  @mermaid-js/diagram-sequence
+                             the lexer, parser, model, layout (env, metrics, columns,
+                             geometry, rows, bounds) and renderer (paint, arrows,
+                             symbols, render)
+  @mermaid-js/diagram-class  the lexer, parser, model, members, layout (box, prepare)
+                             and renderer (markers, route, render)
+  @mermaid-js/diagram-info   (13.0.0-alpha.1, the version mermaid 13.0.0-alpha.2 bundles)
+                             the lexer, tokens, parser, layout, renderer and text renderer
+  @mermaid-js/diagram-packet (13.0.0-alpha.1, as info) the lexer, tokens, parser, config,
+                             row splitting, layout, renderer and text renderer
+  @mermaid-js/diagram-sankey (13.0.0-alpha.1, as info) the lexer, tokens, parser, values,
+                             cycles, config, d3-sankey layout, layout and renderer
+  @mermaid-js/diagram-cynefin (13.0.0-alpha.2) the lexer, tokens, parser, config, seeded
+                             boundaries, layout and renderer
+  @mermaid-js/diagram-radar  (13.0.0-alpha.1, as info) the lexer, tokens, parser,
+                             normalise, config, curves, layout and renderer
+  @mermaid-js/diagram-mindmap (13.0.0-alpha.1, as info) the lexer, tokens, parser, model,
+                             config, outlines, layout and renderer (paint, shapes, edges,
+                             assets)
+  @mermaid-js/diagram-treemap (13.0.0-alpha.1, as info) the lexer, tokens, parser, convert,
+                             normalise, model, config, value format, tiles (after
+                             d3-hierarchy), text fitting, layout and renderer
+  @mermaid-js/diagram-kanban (13.0.0-alpha.1, as info) the lexer, tokens, parser (shape
+                             data), model, config, layout, renderer (paint, priority,
+                             links, classes, column colours) and text renderer
+  @mermaid-js/diagram-gitgraph (13.0.0-alpha.1, as info) the lexer, tokens, parser,
+                             convert, model builder, config, layout (metrics, env, place,
+                             labels, arrows) and renderer (paint, variables)
+  @mermaid-js/diagram-xychart (13.0.0-alpha.2) the v12 text reader, lexer, tokens, parser,
+                             model builder, config, layout (axes, legend, text, scales,
+                             walk) and renderer (paint)
+  @mermaid-js/diagram-venn (13.0.0-alpha.2) the lexer, tokens, parser, model, config,
+                             solver (its venn.js and fmin port, below), layout, renderer
+                             and colours
+  @mermaid-js/diagram-gantt (13.0.0-alpha.2) the lexer, tokens, parser, model, config,
+                             dates and axis (its ports of Pele's dayjs and d3-time code,
+                             below), schedule, layout (metrics, env, chart, bars, parts)
+                             and renderer (paint)
+  @mermaid-js/diagram-wardley (13.0.0-alpha.1, as info) the lexer, tokens, parser,
+                             convert, normalise, model, config, layout (typesetter,
+                             stages, links, bounds) and renderer
+  @mermaid-js/diagram-ishikawa (13.0.0-alpha.1, in mermaid 13.0.0-alpha.3) the lexer,
+                             tokens, keywords, parser, model, config, layout (metrics,
+                             geometry), renderer, labels and text renderer (outline)
+  @mermaid-js/diagram-eventmodeling (13.0.0-alpha.1, in mermaid 13.0.0-alpha.3) the lexer,
+                             view, tokens, parser, convert, normalise, model, structure,
+                             config, layout (metrics) and renderer (paint)
+  @mermaid-js/diagram-treeview (13.0.0-alpha.1, in mermaid 13.0.0-alpha.3) the lexer,
+                             box-drawing pass, tokens, parser, convert, model, config,
+                             icons, layout (metrics), renderer (paint, glyphs) and text
+                             renderer
+  @mermaid-js/diagram-architecture (13.0.0-alpha.1, in mermaid 13.0.0-alpha.3) the lexer,
+                             tokens, parser, convert, normalise, model, config, layout
+                             (metrics, prepare) and renderer (edges, assets, built-in
+                             icons, paint)
+  @mermaid-js/core           also the two-sided tree layout engine (src/layout/tree), the
+                             compass engine (src/layout/compass) and layered's named
+                             sides (src/layout/layered/sides)
+  @mermaid-js/language-service-monaco
+                             (13.0.0-alpha.3) the generated Monarch grammars
+                             (dist/generated/*.monarch.js), copied as data into
+                             bindings/cli/src/highlight/grammars.json for the CLI's
+                             language server
+  @mermaid-js/plugin-icons   (13.0.0-alpha.3) the icons extension: icon names, pack
+                             lookup, body conversion and attribute checks, label icons,
+                             glyphs and postRender (crates/naiad-core/src/icons), with
+                             core's inline boxes (src/text/inline, label and writer parts)
+
+The embedded font metric tables (crates/naiad-core/src/text/metrics.rs) are copied from
+@mermaid-js/core's generated src/text/metrics.ts. The SVG files in conformance/golden are
+output of the pinned Mermaid release, and so are the parse fixtures in conformance/parse,
+the label fixtures in conformance/text and the generated theme table
+(crates/naiad-core/src/theme/specs.rs).
+Mermaid is used under the MIT License:
+
+The MIT License (MIT)
+
+Copyright (c) 2014 - 2022 Knut Sveidqvist
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Pele
+----
+
+Parts of @mermaid-js/core are themselves ported from, or based on, Pele
+(https://github.com/obsidianmd/pele) at commit 3a2f075 (release 1.13.0). naiad's ports of
+those files carry Pele's notice too. Ported so far:
+
+  crates/naiad-core/src/text/label.rs       (upstream src/text/label.ts)
+  crates/naiad-core/src/text/inline.rs      (upstream src/text/inline.ts)
+  crates/naiad-core/src/text/measurer.rs    (upstream src/text/table.ts, Pele's metricsMeasurer)
+  crates/naiad-core/src/svg/escape.rs       (upstream src/svg/escape.ts)
+  crates/naiad-core/src/svg/url.rs          (upstream src/svg/url.ts, Pele's src/util/url.ts
+                                             at 3a2f075)
+  crates/naiad-core/src/layout/layered.rs   (upstream src/layout/layered/layered.ts, Pele's
+                                             src/layout/layered.ts at 3a2f075)
+  crates/naiad-core/src/layout/compound.rs  (upstream src/layout/layered/compound.ts, Pele's
+                                             src/layout/compound.ts at 3a2f075)
+  crates/naiad-core/src/layout/compass/     (upstream src/layout/compass, Pele's placeOnGrid
+                                             and pixel pass in src/diagrams/architecture/
+                                             layout.ts at 3a2f075)
+  crates/naiad-core/src/yaml.rs             (upstream src/preprocess/yaml*.ts, Pele's
+                                             src/util/yaml.ts at 3a2f075)
+  crates/naiad-core/src/parser_kit/mod.rs   (upstream src/parser-kit, whose character
+                                             classes come from Pele's src/util/chars.ts
+                                             and src/util/unicode.ts at 3a2f075)
+  crates/naiad-gantt/src/dates.rs          (Pele's src/diagrams/gantt/dates.ts)
+  crates/naiad-gantt/src/axis.rs           (Pele's src/diagrams/gantt/axis.ts)
+  crates/naiad-flowchart/src/lexer.rs       (Pele's src/diagrams/flowchart/lexer.ts)
+  crates/naiad-flowchart/src/parser.rs      (Pele's src/diagrams/flowchart/parser.ts)
+  crates/naiad-c4/src/route.rs              (upstream src/layout/route.ts, Pele's
+                                             src/diagrams/c4/route.ts)
+  crates/naiad-c4/src/shapes.rs             (upstream src/layout/shapes.ts and path.ts,
+                                             based on Pele's src/diagrams/c4/route.ts)
+  crates/naiad-c4/src/layout.rs             (upstream src/layout/layout.ts, its label
+                                             placement based on Pele's
+                                             src/diagrams/c4/render.ts)
+  crates/naiad-usecase/src/render/route.rs  (upstream diagram-usecase src/render/route.ts,
+                                             the class diagram's routes, based on Pele)
+  crates/naiad-flowchart/src/model.rs       (Pele's src/diagrams/flowchart/db.ts)
+  crates/naiad-flowchart/src/render/shapes.rs   (upstream src/render/shapes.ts, Pele's
+                                                 src/svg/shapes.ts at 3a2f075)
+  crates/naiad-flowchart/src/render/edges.rs    (upstream src/render/edges.ts)
+  crates/naiad-flowchart/src/render/prepare.rs  (upstream src/render/prepare.ts)
+  crates/naiad-class/src/render/route.rs        (upstream diagram-class src/render/route.ts,
+                                                 the flowchart's edge routes)
+  crates/naiad-state/src/render/edges.rs        (upstream diagram-state src/render/edges.ts,
+                                                 routes based on Pele at 3a2f075)
+
+The engine fixtures in conformance/engine are output of the pinned Mermaid release. Pele is
+used under the MIT License:
+
+MIT License
+
+Copyright (c) 2026 kepano
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+@braintree/sanitize-url
+-----------------------
+
+The control-character, entity and escape stripping in crates/naiad-core/src/svg/url.rs
+(upstream src/svg/url.ts) is a port of @braintree/sanitize-url
+(https://github.com/braintree/sanitize-url), by way of Pele's reimplementation.
+crates/naiad-swimlane/src/url.rs ports @braintree/sanitize-url 7.1.2 directly, as
+Mermaid 12's `formatUrl` calls it.
+@braintree/sanitize-url is used under the MIT License:
+
+MIT License
+
+Copyright (c) 2017 Braintree
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+@iconify/utils
+--------------
+
+crates/naiad-core/src/icons/name.rs and crates/naiad-core/src/icons/resolve.rs port
+@mermaid-js/plugin-icons' `src/name.ts` and `src/resolve.ts`, which are ported from Iconify's
+utilities 3.1.7 (https://github.com/iconify/iconify): the icon lookup (`getIconData`,
+`getIconsTree`, `mergeIconData`, `mergeIconTransformations`), the box and transform part of
+`iconToSVG`, and the icon name split (`stringToIcon`). @iconify/utils is used under the MIT
+License:
+
+MIT License
+
+Copyright (c) 2021-PRESENT Vjacheslav Trushkin
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+mermaid-ascii
+-------------
+
+@mermaid-js/core ports its text-grid kit from mermaid-ascii
+(https://github.com/AlexanderGrooff/mermaid-ascii) at commit 5a9df15: its canvas, glyph tables,
+junction merging and cell-text drawing (pkg/graph/draw.go, pkg/graph/arrow.go), and naiad ports
+those files from @mermaid-js/core. mermaid-ascii's placement, router and parser are not ported.
+mermaid-ascii is used under the MIT License:
+
+  crates/naiad-core/src/ascii/canvas.rs
+  crates/naiad-core/src/ascii/draw.rs
+  crates/naiad-core/src/ascii/glyphs.rs
+  crates/naiad-core/src/ascii/measurer.rs
+
+MIT License
+
+Copyright (c) 2023 Alexander Grooff
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Mermaid 12 (experimental diagrams)
+----------------------------------
+
+The experimental diagram crates port diagram types Mermaid v13 does not ship yet from Mermaid
+12 (the npm package `mermaid` at 12.3.0, https://github.com/mermaid-js/mermaid), under the
+same MIT License and copyright as Mermaid above. Ported so far:
+
+  crates/naiad-core/src/v12
+                         Mermaid 12's text cleaning and sanitizeText (src/diagrams/common)
+                         and the common Langium terminals and value converters of
+                         @mermaid-js/parser 2.0.1 (v12/langium.rs)
+
+The fixtures in conformance/experimental/v12 are output of that release.
+
+
+Day.js
+------
+
+crates/naiad-gantt/src/dates.rs ports @mermaid-js/diagram-gantt's dates.ts, which is ported
+from Pele (src/diagrams/gantt/dates.ts, Copyright (c) 2026 kepano, MIT License, see the Pele
+notice) and follows the parts of Day.js (https://github.com/iamkun/dayjs, 1.11) that
+Mermaid's gantt charts call: parsing with customParseFormat, formatting with advancedFormat
+and isoWeek, and date arithmetic. Day.js is used under the MIT License:
+
+MIT License
+
+Copyright (c) 2018-present, iamkun
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+D3
+--
+
+crates/naiad-gantt/src/axis.rs ports @mermaid-js/diagram-gantt's axis.ts, which is ported
+from Pele (src/diagrams/gantt/axis.ts, Copyright (c) 2026 kepano, MIT License) and follows the
+parts of d3-time 3.1 and d3-time-format 4.1 (https://github.com/d3) that Mermaid's gantt axis
+uses: time intervals, tick selection and time formatting.
+crates/naiad-xychart/src/layout.rs ports the parts of d3-scale 4.0 (band and linear scales)
+and d3-shape 3.2 (line) that Mermaid v13's XY charts re-implement, and
+crates/naiad-core/src/v12/d3.rs the ticks of d3-array 3.2 that both use. crates/naiad-treemap/src/tiles.rs ports the
+hierarchy, sum, sort and squarified treemap of d3-hierarchy 3.1, as Mermaid v13's treemap
+re-implements them, and crates/naiad-core/src/v12/format.rs d3-format 3.1's format() in the
+default locale, which crates/naiad-treemap/src/format.rs uses as Mermaid v13's treemap does. crates/naiad-sankey/src/layout.rs uses the Tableau10 scheme of
+d3-scale-chromatic 3.1, as Mermaid v13's sankey does, and crates/naiad-core/src/v12/d3.rs d3-shape 3.2's basis curve and d3-path 3.1's number output for
+Mermaid 12's graph edges. The d3 modules
+are used under the ISC License:
+
+Copyright 2010-2026 Mike Bostock
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+
+d3-sankey
+---------
+
+crates/naiad-sankey/src/d3_sankey.rs ports Mermaid v13's re-implementation of d3-sankey
+0.12.3 (https://github.com/d3/d3-sankey), and crates/naiad-sankey/src/layout.rs the link
+shape of d3-shape (1.3: linkHorizontal) that the re-implementation keeps, with the parts of
+d3-array (2.12: min, max, sum) it uses. They are used under the BSD 3-Clause License:
+
+Copyright 2015, Mike Bostock (d3-sankey)
+Copyright 2010-2020 Mike Bostock (d3-array 2)
+Copyright 2010-2015 Mike Bostock (d3-shape 1)
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of the author nor the names of contributors may be used to
+  endorse or promote products derived from this software without specific prior
+  written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+venn.js and fmin
+----------------
+
+crates/naiad-venn/src/solver.rs ports @mermaid-js/diagram-venn's port of @upsetjs/venn.js
+2.0.0 (https://github.com/upsetjs/venn.js), which Mermaid's venn diagram lays out with: its
+layout (src/layout.js), circle intersections (src/circleintersection.js) and label placement
+(src/diagram.js). venn.js is used under the MIT License:
+
+MIT License
+
+Copyright (c) 2013 Ben Frederickson
+Copyright (c) 2021 Samuel Gratzl
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+solver.rs also ports the parts of fmin 0.0.4 (https://github.com/benfred/fmin) that venn.js
+bundles (nelderMead, bisect, conjugateGradient, wolfeLineSearch). fmin is used under the
+BSD 3-Clause License:
+
+Copyright (c) 2016, Ben Frederickson
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of the copyright holder nor the names of its contributors
+  may be used to endorse or promote products derived from this software without
+  specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+dagre-d3-es
+-----------
+
+crates/naiad-core/src/v12/dagre ports the layout of dagre-d3-es 7.0.14
+(https://github.com/tbo47/dagre-es), the dagre and graphlib that Mermaid 12 bundles and lays
+graph diagrams out with (`layout: dagre`), for graphs without clusters. It is used under the
+MIT License:
+
+Original dagre-d3 copyright: Copyright (c) 2013 Chris Pettitt
+Original dagre copyright: Copyright (c) 2012-2014 Chris Pettitt
+Original graphlib copyright: Copyright (c) 2012-2014 Chris Pettitt
+
+Copyright (c) 2022-2024 Thibaut Lassalle, David Newell, Alois Klink, Sidharth Vinod and dagre-es contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+jison
+-----
+
+crates/naiad-core/src/v12/jison.rs ports the LALR parse loop of the parsers jison 0.4
+(https://github.com/zaach/jison) generates, and the experimental crates' generated
+`tables.rs` files hold the parse tables jison wrote into Mermaid 12's grammars. jison is used
+under the MIT License:
+
+Copyright (c) 2009-2014 Zachary Carter
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+marked
+------
+
+crates/naiad-marked ports the lexer of marked 16.3.0 (https://github.com/markedjs/marked),
+which Mermaid 12 turns markdown labels into HTML with; crates/naiad-marked/src/rules.rs holds
+its regular expressions as marked writes them. It is used under the MIT License:
+
+Copyright (c) 2018+, MarkedJS (https://github.com/markedjs/)
+Copyright (c) 2011-2018, Christopher Jeffrey (https://github.com/chjj/)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+DOMPurify
+---------
+
+crates/naiad-marked/src/html.rs ports what DOMPurify 3.4.17
+(https://github.com/cure53/DOMPurify), which Mermaid 12 sanitizes labels with, does to label
+HTML (its element checks, namespace checks and default element lists, the latter generated
+into crates/naiad-marked/src/html_tables.rs). DOMPurify is dual-licensed under the Apache
+License 2.0 and the Mozilla Public License 2.0; naiad uses it under the Apache License 2.0:
+
+(c) Cure53 and other contributors
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+except in compliance with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software distributed under the
+License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+either express or implied. See the License for the specific language governing permissions
+and limitations under the License.
+
+
+entities
+--------
+
+crates/naiad-marked/src/html_tables.rs holds HTML's named character references as the
+entities package 6.0.1 (https://github.com/fb55/entities), which jsdom's HTML parser decodes
+with, lists them. It is used under the BSD 2-Clause License:
+
+Copyright (c) Felix Böhm
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are
+permitted provided that the following conditions are met:
+
+Redistributions of source code must retain the above copyright notice, this list of
+conditions and the following disclaimer.
+
+Redistributions in binary form must reproduce the above copyright notice, this list of
+conditions and the following disclaimer in the documentation and/or other materials provided
+with the distribution.
+
+THIS IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS, EVEN IF ADVISED OF THE POSSIBILITY OF
+SUCH DAMAGE.
+
+roughjs and path-data-parser
+----------------------------
+
+crates/naiad-swimlane/src/shapes/rough.rs ports the outline geometry of roughjs 4.6.6
+(https://github.com/rough-stuff/rough, the shapes Mermaid 12 draws nodes with, at roughness 0)
+and path-data-parser 0.1.0 (https://github.com/pshihn/path-data-parser, which roughjs reads
+SVG paths with). Both are used under the MIT License:
+
+Copyright (c) 2019 Preet Shihn (roughjs)
+Copyright (c) 2020 Preet Shihn (path-data-parser)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Monaco Editor
+-------------
+
+The CLI's language server runs the Monarch grammars above with a port of Monaco's Monarch
+lexer (bindings/cli/src/highlight, from monaco-editor 0.52.2,
+src/vs/editor/standalone/common/monarch/monarchLexer.ts and monarchCompile.ts), and the
+fixtures in conformance/highlight are output of that lexer. Monaco is used under the MIT
+License:
+
+The MIT License (MIT)
+
+Copyright (c) 2016 - present Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+V8 and fdlibm
+-------------
+
+crates/naiad-core/src/jsmath.rs ports `sin`, `cos`, `log`, `pow`, `atan`, `atan2` and `acos`
+from V8 12.4 (src/base/ieee754.cc, https://github.com/v8/v8), which adapts fdlibm, and
+`Math.hypot` (src/builtins/math.tq) for the layouts of the venn diagram, the radar chart and
+the mindmap's outlines. crates/naiad-gantt/src/v8date.rs ports V8's date parser
+(src/date/dateparser.h, dateparser-inl.h and dateparser.cc), which `new Date(string)` uses for
+the gantt chart's start dates. V8 is used under the BSD 3-Clause License:
+
+Copyright 2006-2011, the V8 project authors. All rights reserved.
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+      copyright notice, this list of conditions and the following
+      disclaimer in the documentation and/or other materials provided
+      with the distribution.
+    * Neither the name of Google Inc. nor the names of its
+      contributors may be used to endorse or promote products derived
+      from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+fdlibm carries this notice:
+
+Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+
+Developed at SunSoft, a Sun Microsystems, Inc. business.
+Permission to use, copy, modify, and distribute this
+software is freely granted, provided that this notice
+is preserved.
+
+
+Liberation Sans
+---------------
+
+crates/naiad-raster/fonts/ holds Liberation Sans 2.1.5 (Regular, Bold, Italic, Bold Italic,
+https://github.com/liberationfonts/liberation-fonts), which the PNG and JPEG output embeds and
+draws text with. The fonts are unmodified and used under the SIL Open Font License 1.1; the
+full license is in crates/naiad-raster/fonts/OFL.txt:
+
+Digitized data copyright (c) 2010 Google Corporation with Reserved Font Arimo, Tinos and Cousine.
+Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name Liberation.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1. It can be
+bundled, embedded and redistributed with any software; the fonts themselves (and
+derivatives) stay under the OFL, and derivatives may not use the Reserved Font Names.
+
+
+Image output libraries
+----------------------
+
+The PNG and JPEG output (crates/naiad-raster, the `raster` feature) draws with resvg, usvg
+and tiny-skia (https://github.com/linebender/resvg, MIT OR Apache-2.0; tiny-skia BSD
+3-Clause) and encodes JPEG with jpeg-encoder (https://github.com/vstroebel/jpeg-encoder,
+MIT OR Apache-2.0, with parts under the IJG license). As the IJG license asks: this software
+is based in part on the work of the Independent JPEG Group.
+
+tiny-skia and tiny-skia-path are used under the BSD 3-Clause License:
+
+Copyright (c) 2011 Google Inc. All rights reserved.
+Copyright (c) 2020 Yevhenii Reizner All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+  * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+  * Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in
+    the documentation and/or other materials provided with the
+    distribution.
+
+  * Neither the name of the copyright holder nor the names of its
+    contributors may be used to endorse or promote products derived
+    from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

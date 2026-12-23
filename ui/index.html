@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kermode • Diagram editor</title>
+    <link rel="stylesheet" href="/app.css" />
+    <link rel="icon" href="data:," />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 36 36" width="35" height="35" aria-hidden="true">
+          <path fill="#7345ee" d="M2 7 13 2v28L2 35z" />
+          <path fill="#9d80ff" d="M13 16 24 3h11L19 22z" />
+          <path fill="#6033d4" d="m13 16 6-7 16 23H22L13 20z" /></svg
+        >Kermode
+      </div>
+      <span class="divider"></span>
+      <label id="title"
+        ><input
+          id="name"
+          aria-label="Diagram name"
+          maxlength="60"
+          value="Order fulfillment" /><i data-icon="edit"></i
+      ></label>
+      <span class="spacer"></span>
+      <button id="open" title="Open diagram">
+        <i data-icon="folder"></i><span>Open</span>
+      </button>
+      <input
+        type="file"
+        id="file"
+        hidden
+        accept=".kmd,.kermode,.mmd,.mermaid,.txt,.md"
+      />
+      <button id="templates" title="Browse templates">
+        <i data-icon="grid"></i><span>Templates</span>
+      </button>
+      <div class="drop">
+        <button class="primary" id="export" aria-haspopup="true">
+          <i data-icon="download"></i>Export<i data-icon="down"></i>
+        </button>
+        <section id="exports" hidden class="menu">
+          <button data-ext="svg">SVG <small>Vector</small></button>
+          <button data-ext="png">PNG <small>Image · 2×</small></button>
+          <button data-ext="jpg">JPG <small>Image · 2×</small></button>
+          <button id="sourceExport" data-ext="mmd">
+            Mermaid <small>Source</small>
+          </button>
+        </section>
+      </div>
+    </header>
+    <main>
+      <section id="left">
+        <div class="bar">
+          <button class="tab active" id="code">
+            <i data-icon="code"></i>Code
+          </button>
+          <button class="tab" id="style">
+            <i data-icon="sliders"></i>Style
+          </button>
+          <span class="spacer"></span>
+          <button
+            id="syntax"
+            title="Current syntax · Browse templates"
+            aria-haspopup="dialog"
+          >
+            Mermaid
+          </button>
+          <button id="undo" title="Undo"><i data-icon="undo"></i></button>
+          <button id="redo" title="Redo"><i data-icon="redo"></i></button>
+          <span class="divider"></span>
+          <button id="copy" title="Copy source">
+            <i data-icon="copy"></i>
+          </button>
+        </div>
+        <div id="editor">
+          <div id="line"></div>
+          <pre id="nums" aria-hidden="true"></pre>
+          <pre id="highlight" aria-hidden="true"></pre>
+          <textarea
+            id="source"
+            aria-label="Diagram code"
+            spellcheck="false"
+            autocorrect="off"
+            autocapitalize="none"
+            wrap="off"
+          ></textarea>
+        </div>
+        <section id="settings" hidden>
+          <h3>Diagram theme</h3>
+          <div id="presets"></div>
+          <div id="custom">
+            <h3>Flowchart nodes</h3>
+            <label
+              >Node
+              <select id="node"></select
+            ></label>
+            <div class="pair">
+              <label>Fill <input type="color" id="fill" /></label>
+              <label>Outline <input type="color" id="stroke" /></label>
+              <label>Text <input type="color" id="ink" /></label>
+            </div>
+            <div id="position">
+              <h3>Position</h3>
+              <div class="pair">
+                <label
+                  >X <input type="number" id="x" min="-100000" max="100000"
+                /></label>
+                <label
+                  >Y <input type="number" id="y" min="-100000" max="100000"
+                /></label>
+              </div>
+              <p>Coordinates set the node center. Arrows move with it.</p>
+            </div>
+            <button id="apply" class="primary">Apply changes</button
+            ><button id="reset">Reset node</button>
+          </div>
+          <p id="guide">
+            Use Mermaid configuration in the code for custom colors and layout.
+          </p>
+        </section>
+        <footer>
+          <i data-icon="check"></i><span id="status">Rendering…</span
+          ><span class="spacer"></span><span id="cursor"></span>
+        </footer>
+      </section>
+      <div
+        id="split"
+        role="separator"
+        aria-label="Resize editor"
+        aria-orientation="vertical"
+      ></div>
+      <section id="right">
+        <div class="bar">
+          <strong><i data-icon="eye"></i>Preview</strong>
+          <span id="live">Live</span>
+          <span class="spacer"></span>
+          <div class="drop">
+            <button
+              id="theme"
+              title="Diagram theme"
+              aria-haspopup="true"
+            ></button>
+            <section id="themes" class="menu" hidden></section>
+          </div>
+          <span class="divider"></span>
+          <button id="expand" title="Toggle preview only">
+            <i data-icon="expand"></i>
+          </button>
+        </div>
+        <div id="canvas">
+          <img id="drawing" draggable="false" alt="Diagram preview" hidden />
+          <div class="tools">
+            <button id="minus" title="Zoom out">
+              <i data-icon="minus"></i>
+            </button>
+            <button id="zoom" title="Reset to 100%">100%</button>
+            <button id="plus" title="Zoom in"><i data-icon="plus"></i></button>
+            <span class="divider"></span>
+            <button id="fit" title="Fit to canvas">
+              <i data-icon="fit"></i>
+            </button>
+          </div>
+          <div id="error" hidden role="alert"></div>
+        </div>
+      </section>
+    </main>
+    <dialog>
+      <div class="row">
+        <h2>Diagram templates</h2>
+        <button id="close" title="Close"><i data-icon="close"></i></button>
+      </div>
+      <div class="languages" role="group" aria-label="Template language">
+        <button id="mermaidTemplates">Mermaid</button>
+        <button id="nativeTemplates">Kermode</button>
+      </div>
+      <p id="hint"></p>
+      <input
+        id="search"
+        type="search"
+        placeholder="Find a diagram type…"
+        aria-label="Search templates"
+      />
+      <div id="list"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
