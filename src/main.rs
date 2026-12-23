@@ -3,6 +3,7 @@ mod flow;
 mod native;
 mod routing;
 mod server;
+mod server_files;
 mod walk;
 
 use clap::{Parser, Subcommand};
@@ -40,6 +41,9 @@ enum Action {
         port: u16,
         #[arg(long)]
         no_open: bool,
+        /// Folder for source diagrams on the Files page
+        #[arg(long, default_value = "diagrams")]
+        diagrams_dir: PathBuf,
     },
     /// Render a Kermode or Mermaid file or stdin (-) without opening the editor
     Render {
@@ -204,8 +208,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     match Cli::parse().action.unwrap_or(Action::Serve {
         port: 4317,
         no_open: false,
+        diagrams_dir: "diagrams".into(),
     }) {
-        Action::Serve { port, no_open } => server::start(port, no_open)?,
+        Action::Serve {
+            port,
+            no_open,
+            diagrams_dir,
+        } => server::start(port, no_open, diagrams_dir)?,
         Action::Themes => println!("{}", themes().join("\n")),
         Action::Example { name, syntax } => {
             let catalog: Value = serde_json::from_str(if syntax == "kermode" {

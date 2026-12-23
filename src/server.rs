@@ -1,28 +1,32 @@
 use super::*;
+use crate::server_files::Library;
 use tiny_http::{Header, Method, Request, Response, Server};
 
-pub fn start(port: u16, no_open: bool) -> Result<(), String> {
+pub fn start(port: u16, no_open: bool, diagrams_dir: PathBuf) -> Result<(), String> {
+    let root = std::path::absolute(diagrams_dir).map_err(|e| e.to_string())?;
     let server = Server::http(("127.0.0.1", port))
         .map_err(|e| format!("{e}. Try kermode serve --port 0"))?;
     let host = server.server_addr().to_string();
     let url = format!("http://{host}");
     println!("Kermode running at {url}  •  Press Ctrl+C to stop");
+    println!("Diagram folder: {}", root.display());
+    let library = Library::new(root);
     if !no_open && let Err(e) = webbrowser::open(&url) {
         eprintln!("{e}")
     }
     // Keep the editor responsive during CPU-intensive movie exports.
     std::thread::scope(|scope| {
         for _ in 0..3 {
-            scope.spawn(|| serve(&server, &host));
+            scope.spawn(|| serve(&server, &host, &library));
         }
-        serve(&server, &host);
+        serve(&server, &host, &library);
     });
     Ok(())
 }
 
-fn serve(server: &Server, host: &str) {
+fn serve(server: &Server, host: &str, library: &Library) {
     for mut request in server.incoming_requests() {
-        let (status, mime, bytes) = match handle(&mut request, host) {
+        let (status, mime, bytes) = match handle(&mut request, host, library) {
             Ok((mime, bytes)) => (200, mime, bytes),
             Err(e) => (400, "text/plain; charset=utf-8", e.into_bytes()),
         };
@@ -35,7 +39,11 @@ fn serve(server: &Server, host: &str) {
     }
 }
 
-fn handle(req: &mut Request, host: &str) -> Result<(&'static str, Vec<u8>), String> {
+fn handle(
+    req: &mut Request,
+    host: &str,
+    library: &Library,
+) -> Result<(&'static str, Vec<u8>), String> {
     let header = |key: &'static str| {
         req.headers()
             .iter()
@@ -79,6 +87,13 @@ fn handle(req: &mut Request, host: &str) -> Result<(&'static str, Vec<u8>), Stri
             "text/javascript; charset=utf-8",
             include_bytes!("../ui/arrows.js").to_vec(),
         )),
+        (&Method::Get, "/files.js") => Ok((
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/files.js").to_vec(),
+        )),
+        (&Method::Get, "/files.css") => {
+            Ok(("text/css", include_bytes!("../ui/files.css").to_vec()))
+        }
         (&Method::Get, "/studio.js") => Ok((
             "text/javascript; charset=utf-8",
             include_bytes!("../ui/studio.js").to_vec(),
@@ -98,7 +113,7 @@ fn handle(req: &mut Request, host: &str) -> Result<(&'static str, Vec<u8>), Stri
             "text/javascript; charset=utf-8",
             include_bytes!("../ui/importers.js").to_vec(),
         )),
-        (&Method::Get, "/") => Ok((
+        (&Method::Get, "/" | "/files") => Ok((
             "text/html; charset=utf-8",
             include_bytes!("../ui/index.html").to_vec(),
         )),
@@ -111,7 +126,13 @@ fn handle(req: &mut Request, host: &str) -> Result<(&'static str, Vec<u8>), Stri
             Ok(("application/json", NATIVE_EXAMPLES.as_bytes().to_vec()))
         }
         (&Method::Get, "/examples") => Ok(("application/json", EXAMPLES.as_bytes().to_vec())),
-        (&Method::Post, "/render") if header("Content-Type") == Some("application/json") => {
+        (&Method::Post, "/render" | "/files")
+            if header("Content-Type") == Some("application/json") =>
+        {
+            let files = req.url() == "/files";
+            if files && header("Origin").is_some_and(|s| s != format!("http://{host}")) {
+                return Err("Use the local Kermode editor".into());
+            }
             let mut body = String::new();
             req.as_reader()
                 .take(1048577)
@@ -121,6 +142,12 @@ fn handle(req: &mut Request, host: &str) -> Result<(&'static str, Vec<u8>), Stri
                 return Err("Editor limit is 1 MiB".into());
             }
             let v: Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
+            if files {
+                return Ok((
+                    "application/json",
+                    library.request(v)?.to_string().into_bytes(),
+                ));
+            }
             let mut drawing = draw(
                 v["source"].as_str().unwrap_or(""),
                 v["theme"].as_str().unwrap_or("bloom"),

@@ -6,6 +6,13 @@ let player,
   wantedScenario = 0,
   wantedStep = 0;
 const icons = {
+  back: "M20 12H4m6-6-6 6 6 6",
+  local: "M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6",
+  next: "M9 6l6 6-6 6",
+  save: "M4 3h12l5 5v13H3V3z M7 3v6h9V3 M7 21v-8h10v8",
+  refresh: "M20 10a8 8 0 1 0-1 7 M20 4v6h-6",
+  folderPlus: "M3 19V5h7l2 3h9v11H3z M9 13h6m-3-3v6",
+  page: "M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h4",
   layers: "M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5",
   eyeOff: "M3 3l18 18 M6 6Q3 8 2 12Q10 23 17 18 M10 4Q18 3 22 12L20 15",
   snap: "M4 5h.1M12 5h.1M20 5h.1M4 12h.1M12 12h.1M20 12h.1M4 19h.1M12 19h.1M20 19h.1",
@@ -320,7 +327,7 @@ async function preview(id) {
   }
 }
 function layout() {
-  if (!width || !height) return;
+  if (!width || !height || $("editorPage").hidden) return;
   const h = canvas.clientHeight,
     w = canvas.clientWidth;
   if (auto) {
@@ -553,7 +560,8 @@ document.addEventListener("click", (e) => {
 document.onkeydown = (e) => {
   if (e.key === "Escape") {
     menus();
-    if (document.querySelector("main.full")) $("expand").click();
+    if (!$("editorPage").hidden && document.querySelector("main.full"))
+      $("expand").click();
   }
 };
 $("copy").onclick = async () => {
@@ -566,7 +574,9 @@ $("copy").onclick = async () => {
     toast("Code selected. Use your copy shortcut.");
   }
 };
-function loadSource(name, text) {
+function loadSource(name, text, restoring = false) {
+  // Opening a template or local upload must never repurpose a linked tab.
+  if (!restoring && studio.active().file) return studio.open(name, text);
   wantedScenario = 0;
   wantedStep = 0;
   $("name").value = name;
@@ -667,6 +677,7 @@ async function start() {
   loadSource(
     draft?.name ?? "Order fulfillment",
     draft?.source ?? examples.Flowchart,
+    true,
   );
 }
 function importLesson() {
@@ -681,7 +692,9 @@ window.addEventListener("pageshow", (e) => {
 });
 const placement = setupPlacement();
 const studio = setupStudio();
+const library = setupFiles(studio);
 setupImports(studio);
 start()
   .then(importLesson)
+  .then(library.route)
   .catch((e) => toast(e.message));

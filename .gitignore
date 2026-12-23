@@ -6,3 +6,4 @@
 **/obj/
 /dotnet/deps/adapter/target/
 /publish/
+/diagrams/

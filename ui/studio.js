@@ -40,6 +40,7 @@ function setupStudio() {
         )
       ) {
         docs = saved.docs;
+        for (const d of docs) if (d.file) d.file.saved ??= d.source;
         index = saved.index;
         return docs[index];
       }
@@ -48,7 +49,15 @@ function setupStudio() {
   }
   function save() {
     Object.assign(docs[index], snapshot());
-    const key = JSON.stringify([index, ...docs.map((d) => d.name)]);
+    library.status(docs[index]);
+    const key = JSON.stringify([
+      index,
+      ...docs.map((d) => [
+        d.name,
+        d.file?.path,
+        d.file && d.file.saved !== d.source,
+      ]),
+    ]);
     if (key !== tabKey) {
       tabKey = key;
       tabs.replaceChildren();
@@ -57,7 +66,10 @@ function setupStudio() {
         item.className = i === index ? "selected" : "";
         tabs.append(item);
         const name = doc.name || "Untitled";
-        button(item, name, () => switchDoc(i)).setAttribute(
+        const title = doc.file?.path || name;
+        if (doc.file && doc.file.saved !== doc.source)
+          item.classList.add("unsaved");
+        button(item, name, () => switchDoc(i), title).setAttribute(
           "aria-pressed",
           i === index,
         );
@@ -70,7 +82,15 @@ function setupStudio() {
       storeKey,
       JSON.stringify({
         index,
-        docs: docs.map(({ source, name, theme }) => ({ source, name, theme })),
+        docs: docs.map(({ source, name, theme, file }) => ({
+          source,
+          name,
+          theme,
+          file: file && {
+            ...file,
+            saved: file.saved === source ? undefined : file.saved,
+          },
+        })),
       }),
     );
   }
@@ -89,7 +109,7 @@ function setupStudio() {
     step = d.step ?? -1;
     lastEdit = 0;
     theme = Object.hasOwn(colors, d.theme) ? d.theme : "bloom";
-    if (step < 0) loadSource(d.name, d.source);
+    if (step < 0) loadSource(d.name, d.source, true);
     else {
       wantedStep = wantedScenario = 0;
       auto = true;
@@ -105,12 +125,47 @@ function setupStudio() {
     docs.push({ name, source: text, theme });
     switchDoc(docs.length - 1);
   }
+  function openFile(path, data) {
+    const i = docs.findIndex((d) => d.file?.path === path);
+    const existing = docs[i];
+    const text = data.source.replace(/\r\n?/g, "\n");
+    if (existing && existing.file.version === data.version) {
+      switchDoc(i);
+      tab(false);
+      return true;
+    }
+    if (
+      existing &&
+      existing.source !== existing.file.saved &&
+      !confirm(
+        "This file changed on the server. Discard your unsaved edits and reload " +
+          path +
+          "? Cancel to keep your draft.",
+      )
+    )
+      return false;
+    const next = {
+      name: path
+        .split("/")
+        .pop()
+        .replace(/\.[^.]+$/, ""),
+      source: text,
+      theme: existing?.theme || theme,
+      file: { path, version: data.version, saved: text },
+    };
+    if (i < 0) docs.push(next);
+    else docs[i] = next;
+    switchDoc(i < 0 ? docs.length - 1 : i, i === index);
+    return true;
+  }
   function closeDoc(i) {
     if (
       !confirm(
         'Close "' +
           (docs[i].name || "Untitled") +
-          '"? This removes its local draft.',
+          (docs[i].file && docs[i].source !== docs[i].file.saved
+            ? '" and discard unsaved changes?'
+            : '"? This removes its local draft.'),
       )
     )
       return;
@@ -757,6 +812,7 @@ function setupStudio() {
   document.addEventListener("keydown", (e) => {
     if (
       !hidden &&
+      !$("editorPage").hidden &&
       !document.querySelector("dialog[open]") &&
       (e.ctrlKey || e.metaKey) &&
       e.key.toLowerCase() === "f"
@@ -910,5 +966,16 @@ function setupStudio() {
     placement.mount(map, stage, refs, labels);
     mark();
   }
-  return { mode, restore, open, save, align, changed, error, rendered };
+  return {
+    mode,
+    restore,
+    open,
+    save,
+    align,
+    changed,
+    error,
+    rendered,
+    active: () => docs[index],
+    openFile,
+  };
 }

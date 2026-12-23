@@ -1,0 +1,169 @@
+using System.Security.Cryptography;
+
+namespace Kermode;
+
+// The same relative-path protocol as src/server_files.rs. Files are never
+// mounted as web content. The editor receives source inside JSON only.
+internal sealed class DiagramLibrary(string directory)
+{
+    public string Root { get; } = Path.GetFullPath(directory);
+    private readonly object gate = new();
+    private const int Limit = 1 << 20;
+    private const string Conflict =
+        "This diagram changed on disk. Reopen it in Files or save a copy.";
+    private static readonly UTF8Encoding Utf8 = new(false, true);
+
+    internal record Command(string Action, string Path, string? Source, string? Version);
+
+    private static bool Valid(string s) =>
+        s.Length > 0
+        && !s.StartsWith('.')
+        && !s.EndsWith('.')
+        && !s.EndsWith(' ')
+        && !s.Any(c => char.IsControl(c) || "\\/:*?\"<>|".Contains(c))
+        && !Regex.IsMatch(
+            s.Split('.')[0].TrimEnd().ToUpperInvariant(),
+            @"^(NUL|CON|PRN|AUX|CONIN\$|CONOUT\$|(?:LPT|COM)[0-9¹²³])$"
+        );
+
+    private static bool Diagram(string name) =>
+        Path.GetExtension(name).ToLowerInvariant() is ".kmd" or ".kermode" or ".mmd" or ".mermaid";
+
+    private static void CheckDirectory(string path)
+    {
+        var attrs = File.GetAttributes(path);
+        if (
+            (attrs & (FileAttributes.ReparsePoint | FileAttributes.Directory))
+            != FileAttributes.Directory
+        )
+            throw Error("Choose a real folder inside the diagram directory");
+    }
+
+    private static string Revision(string path, string text) =>
+        Convert.ToHexString(SHA256.HashData(Utf8.GetBytes(path + "\0" + text)));
+
+    private static string Read(string path)
+    {
+        if (
+            (
+                File.GetAttributes(path)
+                & (FileAttributes.ReparsePoint | FileAttributes.Directory | FileAttributes.Device)
+            ) != 0
+        )
+            throw Error("Choose a regular diagram file");
+        using var input = File.OpenRead(path);
+        if (input.Length > Limit)
+            throw Error("Diagram exceeds 1 MiB");
+        byte[] bytes = new byte[input.Length];
+        input.ReadExactly(bytes);
+        return Utf8.GetString(bytes);
+    }
+
+    private static string CheckVersion(string path, string expected)
+    {
+        if (!File.Exists(path))
+            throw Error(Conflict);
+        var previous = Read(path);
+        if (Revision(path, previous) != expected)
+            throw Error(Conflict);
+        return previous;
+    }
+
+    private static object Save(string path, string source, string? version)
+    {
+        if (version != null)
+        {
+            var old = CheckVersion(path, version);
+            if (File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly))
+                throw Error("This file is read-only");
+            if (old.StartsWith('\ufeff') && !source.StartsWith('\ufeff'))
+                source = "\ufeff" + source;
+            if (old.Contains("\r\n"))
+                source = source.Replace("\r\n", "\n").Replace("\n", "\r\n");
+        }
+        else if (File.Exists(path) || Directory.Exists(path))
+            throw Error("That name already exists. Choose another name.");
+        var data = Utf8.GetBytes(source);
+        if (data.Length > Limit)
+            throw Error("Diagram exceeds 1 MiB");
+        var temp = Path.Combine(Path.GetDirectoryName(path)!, $".kermode-{Guid.NewGuid():N}.tmp");
+        var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            using (stream)
+            {
+                if (version != null && !OperatingSystem.IsWindows())
+                    File.SetUnixFileMode(temp, File.GetUnixFileMode(path));
+                stream.Write(data);
+                stream.Flush(true);
+            }
+            if (version != null)
+                CheckVersion(path, version);
+            File.Move(temp, path, overwrite: version != null);
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
+        return new { version = Revision(path, source) };
+    }
+
+    public object Handle(Command cmd)
+    {
+        lock (gate)
+        {
+            if (cmd.Path == null || cmd.Action == null)
+                throw Error("Expected a file action and path");
+            string[] parts = cmd.Path.Length == 0 ? [] : cmd.Path.Split('/');
+            if (parts.Any(p => !Valid(p)))
+                throw Error("Invalid file or folder name");
+            var dir = Root;
+            if (!Directory.Exists(dir))
+                Directory.CreateDirectory(dir);
+            CheckDirectory(dir);
+            int parents = parts.Length - (cmd.Action == "list" ? 0 : 1);
+            if (parents < 0)
+                throw Error("Enter a name");
+            foreach (string part in parts.Take(parents))
+            {
+                dir = Path.Combine(dir, part);
+                CheckDirectory(dir);
+            }
+            if (cmd.Action == "list")
+            {
+                var entries = new DirectoryInfo(dir)
+                    .EnumerateFileSystemInfos()
+                    .Where(f =>
+                        Valid(f.Name)
+                        && (f.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Device))
+                            == 0
+                        && (f is DirectoryInfo || Diagram(f.Name))
+                    )
+                    .Select(f => new { name = f.Name, folder = f is DirectoryInfo })
+                    .ToArray();
+                return new { entries, root = new DirectoryInfo(Root).Name };
+            }
+            var name = parts[^1];
+            var path = Path.Combine(dir, name);
+            if (cmd.Action == "mkdir")
+            {
+                if (Directory.Exists(path) || File.Exists(path))
+                    throw Error("That name already exists. Choose another name.");
+                Directory.CreateDirectory(path);
+                return new { };
+            }
+            if (!Diagram(name))
+                throw Error("Use .kmd, .kermode, .mmd or .mermaid");
+            if (cmd.Action == "save")
+                return Save(path, cmd.Source ?? throw Error("Missing diagram source"), cmd.Version);
+            if (cmd.Action != "open")
+                throw Error("Unknown file action");
+            string text = Read(path);
+            return new
+            {
+                version = Revision(path, text),
+                source = text.StartsWith('\ufeff') ? text[1..] : text,
+            };
+        }
+    }
+}

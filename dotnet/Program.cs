@@ -13,7 +13,7 @@ internal static class Program
 {
     private const string Usage = """
         Kermode diagram editor and renderer
-          kermode [serve] [--port 4317] [--no-open]
+          kermode [serve] [--port 4317] [--no-open] [--diagrams-dir PATH]
           kermode example [--syntax kermode|mermaid] [NAME]
           kermode themes
           kermode render [FILE|-] [-o FILE] [--theme bloom] [--scale 2]
@@ -48,7 +48,7 @@ internal static class Program
         string? file = null;
         var keys = command switch
         {
-            "serve" => new[] { "--port", "--no-open" },
+            "serve" => new[] { "--port", "--no-open", "--diagrams-dir" },
             "render" => ["--theme", "--scale", "--step", "--scenario", "--output", "--animated"],
             "example" => ["--syntax"],
             "themes" => [],
@@ -88,7 +88,8 @@ internal static class Program
             case "serve":
                 await Serve(
                     ushort.Parse(options.GetValueOrDefault("--port", "4317")),
-                    !options.ContainsKey("--no-open")
+                    !options.ContainsKey("--no-open"),
+                    options.GetValueOrDefault("--diagrams-dir", "diagrams")
                 );
                 return;
             case "themes":
@@ -183,8 +184,9 @@ internal static class Program
         int? Step
     );
 
-    private static async Task Serve(int port, bool open)
+    private static async Task Serve(int port, bool open, string diagramsDir)
     {
+        var library = new DiagramLibrary(diagramsDir);
         var builder = WebApplication.CreateSlimBuilder(
             new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory }
         );
@@ -224,6 +226,7 @@ internal static class Program
         void Asset(string route, string name, string mime) =>
             app.MapGet(route, () => Results.Stream(Assets.Open(name), mime));
         Asset("/", "index.html", "text/html; charset=utf-8");
+        Asset("/files", "index.html", "text/html; charset=utf-8");
         Asset("/help", "help.html", "text/html; charset=utf-8");
         Asset("/examples", "examples.json", "application/json");
         Asset("/examples/kermode", "kermode.json", "application/json");
@@ -239,6 +242,7 @@ internal static class Program
                 "author",
                 "arrows",
                 "studio",
+                "files",
                 "placement",
                 "importers",
                 "js-yaml.min",
@@ -246,9 +250,27 @@ internal static class Program
         )
         {
             Asset($"/{name}.js", name + ".js", "text/javascript; charset=utf-8");
-            if (name is "app" or "help" or "player" or "studio")
+            if (name is "app" or "help" or "player" or "studio" or "files")
                 Asset($"/{name}.css", name + ".css", "text/css");
         }
+        app.MapPost(
+            "/files",
+            async (HttpRequest request) =>
+            {
+                if (
+                    !request.HasJsonContentType()
+                    || (
+                        request.Headers.TryGetValue("Origin", out var origin)
+                        && origin.ToString() != $"http://{request.Host}"
+                    )
+                )
+                    return Results.BadRequest();
+                var cmd =
+                    await request.ReadFromJsonAsync<DiagramLibrary.Command>()
+                    ?? throw Error("Missing file request");
+                return Results.Json(library.Handle(cmd));
+            }
+        );
         using var slots = new SemaphoreSlim(4);
         app.MapPost(
             "/render",
@@ -278,6 +300,7 @@ internal static class Program
         await app.StartAsync();
         var url = app.Urls.Single();
         Console.WriteLine($"Kermode running at {url}  •  Press Ctrl+C to stop");
+        Console.WriteLine($"Diagram folder: {library.Root}");
         if (open)
         {
             try

@@ -24,7 +24,25 @@ For a self-contained release, the [build workflow](.github/workflows/check.yml) 
 
 Choose **Templates** to try a diagram, or **Open** to read a plain UTF-8 Kermode or Mermaid file. Type in **Code**, select a preset from the preview toolbar, and use **Style** to edit flowchart nodes. Drag the divider to resize the panes. Drag the canvas to pan, scroll to zoom and click the fit icon to recenter. If an edit fails, the last valid diagram remains visible with an error.
 
-The browser keeps local tabs per server address. Opening a file or template replaces the current tab and can be undone during the session. Use **Export → Kermode** or **Export → Mermaid** to keep the editable source. Reuse the same theme when reopening or rendering from the terminal. The editor accepts requests up to 1 MiB. SVG preserves vector detail. PNG and JPG export at 2× with a solid background.
+The browser keeps local tabs per server address. Opening a local file or template replaces an ordinary draft and can be undone during the session. When the current tab is linked to a server file, a new tab opens instead. Use **Export → Kermode** or **Export → Mermaid** to keep the editable source. Reuse the same theme when reopening or rendering from the terminal. The editor accepts requests up to 1 MiB. SVG preserves vector detail. PNG and JPG export at 2× with a solid background.
+
+### Browse and save diagrams on the server
+
+Choose **Files** in the top menu or visit [the Files page](http://127.0.0.1:4317/files) on the default server. **Back to editor** returns to your draft. Browser Back and Forward navigate folder visits. The Rust and .NET servers both use `diagrams` under the directory where you launched Kermode. The terminal prints the full path at startup. The server creates the folder on first use. To use an existing folder, start the server with `--diagrams-dir`.
+
+```powershell
+kermode.exe serve --diagrams-dir "D:\Team diagrams"
+```
+
+```sh
+kermode serve --diagrams-dir "$HOME/Documents/Diagrams"
+```
+
+- Browse folders, use the path at the top to go back, filter the current folder, or choose **New folder** to create a subfolder. Refresh shows changes made outside Kermode.
+- Open a diagram to edit it in **Code** with live preview. Its file path stays linked to the tab across reloads. A purple dot marks unsaved source edits. Browser drafts are automatic. Writing to disk requires **Save** or Ctrl+S (⌘S on macOS).
+- Choose **Files → Save as** or Ctrl+Shift+S (⌘⇧S) to save a draft or copy in the folder on screen. The tab then points to the new file. An omitted extension defaults to `.kmd` or `.mmd`. Use Save as to change the filename. Editing the title alone leaves the file path unchanged.
+- If the disk copy changed since opening, Kermode keeps your draft and refuses to overwrite it. Save a copy or reopen the file from **Files** to load the latest version.
+- The browser works with UTF-8 `.kmd`, `.kermode`, `.mmd` and `.mermaid` sources in the configured folder. Choose a trusted, writable directory. Dot-prefixed entries, symbolic links and junctions are excluded. **Open** still imports a file from your computer and **Export** still downloads files to the browser.
 
 ### Rust build
 
@@ -425,6 +443,8 @@ node tests/reference.cjs
 node tests/importers.cjs
 node tests/scenes.cjs
 ```
+
+The file browser test starts its own server in a temporary directory. Run `node tests/files.cjs` after `cargo build` or set `KERMODE_EXE` to the path of a built Rust or .NET executable before running the test.
 
 ## AI skill
 

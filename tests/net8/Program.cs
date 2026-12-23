@@ -15,9 +15,19 @@ if (args is ["--smoke", var folder])
     var exe = Path.GetFullPath(
         Path.Combine(folder, OperatingSystem.IsWindows() ? "kermode.exe" : "kermode")
     );
+    var library = Directory.CreateTempSubdirectory("kermode-files-");
     using var process = Process.Start(
-        new ProcessStartInfo(exe, "serve --port 0 --no-open")
+        new ProcessStartInfo(exe)
         {
+            ArgumentList =
+            {
+                "serve",
+                "--port",
+                "0",
+                "--no-open",
+                "--diagrams-dir",
+                library.FullName,
+            },
             RedirectStandardOutput = true,
             UseShellExecute = false,
         }
@@ -32,6 +42,10 @@ if (args is ["--smoke", var folder])
         {
             BaseAddress = new Uri(url),
         };
+        Check(
+            (await http.GetStringAsync("/files")).Contains("id=\"fileBrowser\""),
+            "Files page unavailable"
+        );
         var requests = Enumerable
             .Range(0, 16)
             .Select(async i =>
@@ -48,13 +62,52 @@ if (args is ["--smoke", var folder])
             .ToArray();
         await Task.WhenAll(requests);
         Check((await http.GetStringAsync("/")).Contains("Kermode"), "Editor unavailable");
-        Console.WriteLine("Packaged editor and concurrent PNG rendering passed.");
+        async Task<JsonElement> Files(object request)
+        {
+            using var response = await http.PostAsJsonAsync("/files", request);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<JsonElement>();
+        }
+        await Files(new { action = "mkdir", path = "Orders" });
+        const string diagram = "Orders/Flow.kmd";
+        await Files(
+            new
+            {
+                action = "save",
+                path = diagram,
+                source = "kermode\nA -> B",
+            }
+        );
+        var listing = await Files(new { action = "list", path = "Orders" });
+        Check(
+            listing.GetProperty("entries")[0].GetProperty("name").GetString() == "Flow.kmd",
+            "Server folder listing"
+        );
+        var opened = await Files(new { action = "open", path = diagram });
+        var edit = new
+        {
+            action = "save",
+            path = diagram,
+            source = "kermode\nA -> Updated",
+            version = opened.GetProperty("version").GetString(),
+        };
+        await Files(edit);
+        Check(
+            File.ReadAllText(Path.Combine(library.FullName, diagram)) == edit.source,
+            "Nested source update"
+        );
+        using var stale = await http.PostAsJsonAsync("/files", edit);
+        Check(!stale.IsSuccessStatusCode, "Reject stale saves");
+        Console.WriteLine(
+            "Packaged editor, nested file saves and concurrent PNG rendering passed."
+        );
     }
     finally
     {
         if (!process.HasExited)
             process.Kill(entireProcessTree: true);
         await process.WaitForExitAsync();
+        library.Delete(recursive: true);
     }
     return;
 }

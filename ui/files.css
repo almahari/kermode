@@ -1,0 +1,404 @@
+#editorActions {
+  display: contents;
+}
+.browsing #editorActions,
+.browsing #title,
+.browsing header > .divider {
+  display: none;
+}
+#files,
+#backToEditor {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  text-decoration: none;
+  border-radius: 8px;
+  font-weight: 500;
+  padding: 10px;
+  color: #48495a;
+  white-space: nowrap;
+}
+#files:hover,
+#files[aria-current] {
+  color: var(--purple);
+  background: #f2efff;
+}
+#backToEditor {
+  color: white;
+  background: var(--purple);
+  padding-inline: 15px;
+}
+#backToEditor:hover {
+  background: #5731ce;
+}
+.filePage {
+  max-width: 960px;
+  margin: auto;
+}
+.fileHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+.fileHeading h1 {
+  font-size: clamp(23px, 3vw, 30px);
+  letter-spacing: -0.035em;
+  font-weight: 660;
+  outline: none;
+  margin: 0;
+}
+#fileBrowser #newFolder,
+#fileBrowser #saveAs {
+  font-weight: 550;
+  background: white;
+  border: 1px solid #dedcec;
+  padding-inline: 13px;
+  height: 36px;
+}
+#fileBrowser #newFolder:hover,
+#fileBrowser #saveAs:hover {
+  color: var(--purple);
+  border-color: #ae99ff;
+}
+.fileActions > i {
+  width: 38px;
+  height: 38px;
+  background: #e6deff;
+  color: var(--purple);
+  padding: 8px;
+  border-radius: 9px;
+  margin-right: 6px;
+}
+.fileList {
+  margin-top: 22px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: white;
+  box-shadow: 0 2px 6px #20184d05;
+}
+#fileBrowser .fileActions strong {
+  font-size: 15px;
+  font-weight: 580;
+}
+#fileBrowser #saveCurrent {
+  height: 36px;
+  padding-inline: 18px;
+}
+#fileError {
+  margin: 12px 18px;
+}
+#fileBrowser .fileFilter {
+  background: #f9f9fc;
+}
+#fileBrowser .fileFilter input {
+  width: 208px;
+}
+#fileEntries button i:first-child {
+  padding: 7px;
+  background: #f1f2f7;
+  border-radius: 8px;
+  width: 33px;
+  height: 33px;
+}
+#fileEntries .directory i:first-child {
+  background: #f1edff;
+}
+#fileEntries button i:last-child {
+  color: #a7a9bb;
+  width: 15px;
+}
+#fileEntries button span {
+  font-size: 14px;
+}
+#fileEntries .emptyFolder strong {
+  display: block;
+  font-size: 16px;
+  color: #332f44;
+  margin-top: 12px;
+}
+.emptyFolder img {
+  width: 92px;
+  height: 92px;
+  object-fit: contain;
+}
+.emptyFolder p {
+  margin: 6px auto;
+}
+#fileBrowser {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: #f8f8fc;
+  padding: clamp(24px, 4vw, 58px) 24px;
+}
+#fileBrowser button {
+  height: 32px;
+  font-size: 13px;
+  padding: 0 9px;
+}
+.fileActions,
+.fileTools,
+#fileForm,
+.fileFilter,
+#breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fileActions {
+  border: 1px solid #e3dcfc;
+  background: #f2efff;
+  border-radius: 12px;
+  padding: 16px 20px;
+}
+.fileDetails {
+  min-width: 0;
+  flex: 1;
+}
+.fileDetails small {
+  display: block;
+  color: #6d6289;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.fileDetails strong,
+#breadcrumbs button,
+#fileEntries button span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fileDetails strong {
+  font-weight: 600;
+  font-size: 13px;
+}
+#saveAs,
+#docBar #saveFile.pendingSave {
+  color: var(--purple);
+  background: #ede8ff;
+}
+#docTabs .unsaved button:first-child::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--purple);
+  margin-right: 6px;
+  vertical-align: 2px;
+}
+.fileTools {
+  padding: 16px 18px;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+#breadcrumbs {
+  overflow: auto;
+  scrollbar-width: thin;
+  flex: 1;
+  color: #9491aa;
+  gap: 2px;
+}
+#fileBrowser #breadcrumbs button {
+  max-width: 190px;
+  flex: none;
+  padding-inline: 6px;
+  color: var(--purple);
+}
+#fileBrowser #breadcrumbs button[aria-current] {
+  font-weight: 600;
+  color: #282639;
+}
+#fileForm {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+#fileForm input,
+.fileFilter input {
+  flex: 1;
+  font-size: 13px;
+}
+.fileFilter {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 10px;
+  color: #79798e;
+}
+.fileFilter:focus-within {
+  border-color: var(--purple);
+}
+.fileFilter input {
+  border: 0;
+  outline: 0;
+  background: none;
+  padding-inline: 0;
+  color: #232131;
+}
+#fileError {
+  font-size: 13px;
+  color: #af3048;
+  background: #fff2f4;
+  padding: 10px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+#fileEntries {
+  padding: 10px 12px;
+}
+#fileEntries button {
+  width: 100%;
+  height: 54px;
+  gap: 11px;
+  font-weight: 500;
+}
+#fileEntries button[aria-current] {
+  background: #f2efff;
+  color: var(--purple);
+}
+#fileEntries button span {
+  text-align: left;
+  flex: 1;
+}
+#fileEntries i {
+  color: #817d99;
+}
+#fileEntries .directory i,
+#fileEntries .emptyFolder i {
+  color: #7959e5;
+}
+#fileEntries .directory i svg {
+  fill: #eeeaff;
+}
+#fileEntries small {
+  font-size: 12px;
+  color: #74748c;
+}
+.emptyFolder {
+  max-width: 280px;
+  text-align: center;
+  color: #73738a;
+  font-size: 13px;
+  margin: clamp(28px, 6vh, 64px) auto;
+  line-height: 1.5;
+}
+.emptyFolder i {
+  width: 32px;
+  height: 32px;
+}
+
+@container (max-width:475px) {
+  #saveFile span {
+    display: none;
+  }
+}
+@media (max-width: 1120px) {
+  header #name {
+    max-width: 18vw;
+  }
+  header {
+    gap: 3px;
+    padding-inline: 14px;
+  }
+}
+@media (max-width: 980px) {
+  #editorActions button span {
+    display: none;
+  }
+  header #name {
+    max-width: 26vw;
+  }
+}
+@media (max-width: 780px) {
+  header #name {
+    max-width: 20vw;
+  }
+  #files {
+    padding-inline: 6px;
+  }
+  body:not(.browsing) #files span {
+    display: none;
+  }
+  .browsing .brand {
+    font-size: 18px;
+    gap: 5px;
+  }
+  .browsing header {
+    gap: 8px;
+  }
+  #backToEditor {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 650px) {
+  #fileBrowser {
+    padding: 22px 12px;
+  }
+  .fileHeading {
+    margin-bottom: 16px;
+  }
+  .fileActions {
+    padding: 12px;
+  }
+  .fileActions > i {
+    display: none;
+  }
+  .fileTools {
+    flex-wrap: wrap;
+    padding: 12px 10px;
+  }
+  .fileList {
+    margin-top: 16px;
+  }
+  .fileFilter {
+    order: 1;
+    flex-basis: 100%;
+  }
+  #fileBrowser .fileFilter input {
+    width: 100%;
+  }
+  #fileBrowser #saveCurrent,
+  #fileBrowser #saveAs,
+  #fileBrowser #newFolder {
+    padding-inline: 9px;
+  }
+  #fileBrowser .fileActions strong {
+    font-size: 13px;
+  }
+  #fileEntries {
+    padding: 6px;
+  }
+  #fileForm {
+    padding: 12px 10px;
+  }
+}
+@media (max-width: 450px) {
+  header {
+    padding-inline: 7px;
+  }
+  .browsing .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  body:not(.browsing) header #name {
+    max-width: 16vw;
+  }
+  #editorActions #export i:last-child {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  .fileActions {
+    flex-wrap: wrap;
+  }
+  .fileDetails {
+    flex-basis: 100%;
+    margin-bottom: 5px;
+  }
+  #editorActions #export {
+    font-size: 0;
+    gap: 0;
+  }
+}

@@ -10,6 +10,8 @@
     <link rel="stylesheet" href="/studio.css" />
     <script src="/js-yaml.min.js" defer></script>
     <script src="/importers.js" defer></script>
+    <link rel="stylesheet" href="/files.css" />
+    <script src="/files.js" defer></script>
     <script src="/studio.js" defer></script>
     <script src="/placement.js" defer></script>
     <script src="/player.js" defer></script>
@@ -38,45 +40,119 @@
       <a class="help-link" href="/help" title="Learn Kermode"
         ><i data-icon="help"></i><span>Help</span></a
       >
-      <button id="open" title="Open diagram">
-        <i data-icon="folder"></i><span>Open</span>
-      </button>
-      <input
-        type="file"
-        id="file"
-        hidden
-        accept=".kmd,.kermode,.mmd,.mermaid,.txt,.md"
-      />
-      <button id="import" title="Import data or source files">
-        <i data-icon="import"></i><span>Import</span>
-      </button>
-      <button id="templates" title="Browse templates">
-        <i data-icon="grid"></i><span>Templates</span>
-      </button>
-      <div class="drop">
-        <button class="primary" id="export" aria-haspopup="true">
-          <i data-icon="download"></i>Export<i data-icon="down"></i>
+      <a
+        id="files"
+        href="/files"
+        title="Browse server diagrams"
+        aria-label="Files"
+        ><i data-icon="folder"></i><span>Files</span></a
+      >
+      <a id="backToEditor" href="/" hidden
+        ><i data-icon="back"></i>Back to editor</a
+      >
+      <div id="editorActions">
+        <button
+          id="open"
+          title="Open a file from your computer"
+          aria-label="Open a local file"
+        >
+          <i data-icon="local"></i><span>Open</span>
         </button>
-        <section id="exports" hidden class="menu">
-          <div id="tourExports" hidden>
-            <button data-ext="html">HTML <small>Interactive</small></button>
-            <button data-ext="animated">SVG <small>Animated</small></button>
-            <button data-ext="gif">GIF <small>Loop</small></button>
-            <button data-ext="mp4">MP4 <small>Video</small></button>
-            <button data-ext="pdf">PDF <small>All steps</small></button>
-            <button data-ext="step.png">PNG <small>Current step</small></button>
-            <button data-ext="step.jpg">JPG <small>Current step</small></button>
-          </div>
-          <button data-ext="svg">SVG <small>Vector</small></button>
-          <button data-ext="png">PNG <small>Image · 2×</small></button>
-          <button data-ext="jpg">JPG <small>Image · 2×</small></button>
-          <button id="sourceExport" data-ext="mmd">
-            Mermaid <small>Source</small>
+        <input
+          type="file"
+          id="file"
+          hidden
+          accept=".kmd,.kermode,.mmd,.mermaid,.txt,.md"
+        />
+        <button id="import" title="Import data or source files">
+          <i data-icon="import"></i><span>Import</span>
+        </button>
+        <button id="templates" title="Browse templates">
+          <i data-icon="grid"></i><span>Templates</span>
+        </button>
+        <div class="drop">
+          <button class="primary" id="export" aria-haspopup="true">
+            <i data-icon="download"></i>Export<i data-icon="down"></i>
           </button>
-        </section>
+          <section id="exports" hidden class="menu">
+            <div id="tourExports" hidden>
+              <button data-ext="html">HTML <small>Interactive</small></button>
+              <button data-ext="animated">SVG <small>Animated</small></button>
+              <button data-ext="gif">GIF <small>Loop</small></button>
+              <button data-ext="mp4">MP4 <small>Video</small></button>
+              <button data-ext="pdf">PDF <small>All steps</small></button>
+              <button data-ext="step.png">
+                PNG <small>Current step</small>
+              </button>
+              <button data-ext="step.jpg">
+                JPG <small>Current step</small>
+              </button>
+            </div>
+            <button data-ext="svg">SVG <small>Vector</small></button>
+            <button data-ext="png">PNG <small>Image · 2×</small></button>
+            <button data-ext="jpg">JPG <small>Image · 2×</small></button>
+            <button id="sourceExport" data-ext="mmd">
+              Mermaid <small>Source</small>
+            </button>
+          </section>
+        </div>
       </div>
     </header>
-    <main>
+    <section id="fileBrowser" role="main" hidden aria-labelledby="filesHeading">
+      <div class="filePage">
+        <div class="fileHeading">
+          <h1 id="filesHeading" tabindex="-1">Diagram files</h1>
+          <button id="newFolder" title="New folder">
+            <i data-icon="folderPlus"></i>New folder
+          </button>
+        </div>
+        <div class="fileActions">
+          <i data-icon="code"></i>
+          <div class="fileDetails">
+            <small id="fileState"></small>
+            <strong id="fileLocation"></strong>
+          </div>
+          <button id="saveCurrent" class="primary">Save</button>
+          <button id="saveAs">Save as…</button>
+        </div>
+        <div class="fileList">
+          <div class="fileTools">
+            <nav id="breadcrumbs" aria-label="Diagram folder"></nav>
+            <div class="fileFilter">
+              <i data-icon="find"></i>
+              <input
+                id="fileFilter"
+                type="search"
+                placeholder="Filter this folder"
+                aria-label="Filter this folder"
+              />
+            </div>
+            <button
+              id="refreshFiles"
+              title="Refresh folder"
+              aria-label="Refresh folder"
+            >
+              <i data-icon="refresh"></i>
+            </button>
+          </div>
+          <form id="fileForm" hidden>
+            <input id="fileName" required autocomplete="off" />
+            <button class="primary" id="fileSubmit"></button>
+            <button
+              id="fileCancel"
+              type="button"
+              title="Cancel"
+              aria-label="Cancel"
+            >
+              <i data-icon="close"></i>
+            </button>
+          </form>
+          <p id="fileError" role="alert" hidden></p>
+          <div id="fileEntries" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+    <main id="editorPage">
       <section id="left">
         <div class="bar">
           <button class="tab active" id="code">
@@ -109,6 +185,9 @@
             <i data-icon="plus"></i>
           </button>
           <span class="spacer"></span>
+          <button id="saveFile" title="Save to server folder (Ctrl / ⌘ S)">
+            <i data-icon="save"></i><span>Save</span>
+          </button>
           <button id="findTool" title="Find and replace">
             <i data-icon="find"></i>
           </button>
