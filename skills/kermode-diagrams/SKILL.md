@@ -1,9 +1,9 @@
 ---
 name: kermode-diagrams
-description: Create, revise, validate and export Kermode and Mermaid diagrams with the headless Kermode Rust CLI. Use for diagram-as-code, Kermode .kmd and Mermaid .mmd files, Kermode themes, animated flow walkthroughs, parallel branches, interactive HTML, SVG, PDF, GIF, MP4, PNG or JPEG diagram requests without opening the editor.
+description: Create, revise, validate and export Kermode and Mermaid diagrams with the headless Kermode CLI. Use for diagram-as-code, Kermode .kmd and Mermaid .mmd files, Kermode themes, animated flow walkthroughs, parallel branches, interactive HTML, SVG, PDF, GIF, MP4, PNG or JPEG diagram requests without opening the editor.
 ---
 
-Use `kermode render` explicitly. Running bare `kermode` or `kermode serve` opens an editor. If the binary is missing and the Kermode checkout is available, substitute `cargo run --locked --manifest-path /path/to/kermode/Cargo.toml --` for `kermode`.
+Use `kermode render` explicitly. Running bare `kermode` or `kermode serve` opens an editor. For this .NET 8 checkout, run `dotnet build /path/to/kermode/Kermode.csproj -c Release` once and substitute `dotnet /path/to/kermode/bin/Release/net8.0/kermode.dll` for `kermode`. The project includes its dependencies for offline builds. Prefer this command when another Kermode version is on PATH. For a published folder, use the included executable directly.
 
 1. Preserve the language of existing sources. A first meaningful line starting with the word `kermode` selects Kermode. Other input uses Mermaid. For new diagrams honor the user's choice. Use Kermode for simple flows, reusable styled shapes, grids, sequences, pies, bar charts, line charts or timelines. Use Mermaid for other diagram families and when the target requires Mermaid.
 2. Run `kermode example --syntax kermode` or `kermode example` (Mermaid) to list templates. Fetch tested syntax with `kermode example --syntax kermode Grid` or `kermode example "Entity relationship"`. Save UTF-8 .kmd or .mmd without Markdown fences. Choose a palette with `kermode themes`. Bloom is the default. Use `--theme default` for Mermaid's standard layout and colors.

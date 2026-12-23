@@ -1,0 +1,280 @@
+global using System.Globalization;
+global using System.Text;
+global using System.Text.Json;
+global using System.Text.RegularExpressions;
+global using System.Xml.Linq;
+global using static Kermode.Syntax;
+using System.Diagnostics;
+using System.Net;
+
+namespace Kermode;
+
+internal static class Program
+{
+    private const string Usage = """
+        Kermode diagram editor and renderer
+          kermode [serve] [--port 4317] [--no-open]
+          kermode example [--syntax kermode|mermaid] [NAME]
+          kermode themes
+          kermode render [FILE|-] [-o FILE] [--theme bloom] [--scale 2]
+                         [--scenario NAME] [--step N | --animated]
+        Output: SVG (default), PNG, JPEG, HTML, PDF, GIF or MP4.
+        """;
+
+    public static async Task<int> Main(string[] args)
+    {
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+        Console.InputEncoding = Console.OutputEncoding = new UTF8Encoding(false);
+        try
+        {
+            if (args.Any(x => x is "--help" or "-h"))
+                Console.WriteLine(Usage);
+            else if (args is ["--version" or "-V"])
+                Console.WriteLine("kermode 0.1.0 (.NET 8)");
+            else
+                await Run(args.FirstOrDefault() ?? "serve", args.Skip(1).ToArray());
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error: {ex.Message}");
+            return 1;
+        }
+    }
+
+    private static async Task Run(string command, string[] args)
+    {
+        var options = new Dictionary<string, string>();
+        string? file = null;
+        var keys = command switch
+        {
+            "serve" => new[] { "--port", "--no-open" },
+            "render" => ["--theme", "--scale", "--step", "--scenario", "--output", "--animated"],
+            "example" => ["--syntax"],
+            "themes" => [],
+            _ => throw new ArgumentException(Usage),
+        };
+        for (int i = 0; i < args.Length; i++)
+        {
+            var arg = args[i];
+            if (arg == "-" || !arg.StartsWith('-'))
+            {
+                if (file != null || command is not ("example" or "render"))
+                    throw new ArgumentException(Usage);
+                file = arg;
+                continue;
+            }
+            var pair = arg.Split('=', 2);
+            string key = pair[0] == "-o" ? "--output" : pair[0];
+            if (!keys.Contains(key))
+                throw new ArgumentException($"Unknown option {key}");
+            if (key is "--no-open" or "--animated")
+            {
+                if (pair.Length > 1)
+                    throw new ArgumentException($"{key} does not take a value");
+                options.Add(key, "");
+            }
+            else
+                options.Add(
+                    key,
+                    pair.Length == 2 ? pair[1]
+                        : ++i < args.Length ? args[i]
+                        : throw new ArgumentException($"Expected a value for {key}")
+                );
+        }
+
+        switch (command)
+        {
+            case "serve":
+                await Serve(
+                    ushort.Parse(options.GetValueOrDefault("--port", "4317")),
+                    !options.ContainsKey("--no-open")
+                );
+                return;
+            case "themes":
+                Console.WriteLine(string.Join('\n', Renderer.Themes));
+                return;
+            case "example":
+                var name = options.GetValueOrDefault("--syntax", "mermaid") switch
+                {
+                    "mermaid" => "examples.json",
+                    "kermode" => "kermode.json",
+                    _ => throw new ArgumentException("Choose mermaid or kermode"),
+                };
+                var catalog = JsonSerializer.Deserialize<Dictionary<string, string>>(
+                    Assets.Text(name)
+                )!;
+                if (file == null)
+                    Console.WriteLine(
+                        string.Join('\n', catalog.Keys.Order(StringComparer.Ordinal))
+                    );
+                else
+                    Console.WriteLine(
+                        catalog
+                            .FirstOrDefault(p =>
+                                p.Key.Equals(file, StringComparison.OrdinalIgnoreCase)
+                            )
+                            .Value
+                            ?? throw new ArgumentException(
+                                "Unknown diagram. Run kermode example for a list."
+                            )
+                    );
+                return;
+        }
+
+        var output = options.GetValueOrDefault("--output");
+        var ext =
+            output == null ? "svg" : Path.GetExtension(output).TrimStart('.').ToLowerInvariant();
+        if (
+            output != null
+            && file is not (null or "-")
+            && Path.GetFullPath(output)
+                .Equals(Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase)
+        )
+            throw new ArgumentException("Choose an output separate from your source");
+        int? step = options.TryGetValue("--step", out var index) ? int.Parse(index) - 1 : null;
+        if (step < 0)
+            throw new ArgumentException("Step numbering starts at 1");
+        if (options.ContainsKey("--animated"))
+        {
+            if (ext != "svg" || step != null)
+                throw new ArgumentException("--animated needs SVG without --step");
+            ext = "animated";
+        }
+        var source = file is null or "-" ? Console.In.ReadToEnd() : File.ReadAllText(file);
+        var drawing = Renderer.Draw(source, options.GetValueOrDefault("--theme", "bloom"));
+        int scenario = options.TryGetValue("--scenario", out var which)
+            ? drawing.Tours.FindIndex(t => t.Name == which)
+            : 0;
+        if (scenario < 0)
+            throw new ArgumentException("Unknown walkthrough");
+        var bytes = Export.Create(
+            drawing,
+            ext,
+            double.Parse(options.GetValueOrDefault("--scale", "2")),
+            scenario,
+            step
+        );
+        foreach (string warning in drawing.Warnings)
+            Console.Error.WriteLine($"Warning: {warning}");
+        if (output == null)
+            Console.OpenStandardOutput().Write(bytes);
+        else
+        {
+            // Replacing a file avoids overwriting the input through a link.
+            string temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllBytes(temporary, bytes);
+                File.Move(temporary, output, true);
+            }
+            finally
+            {
+                File.Delete(temporary);
+            }
+        }
+    }
+
+    private record RenderRequest(
+        string Source,
+        string? Theme,
+        string? Format,
+        int Scenario,
+        int? Step
+    );
+
+    private static async Task Serve(int port, bool open)
+    {
+        var builder = WebApplication.CreateSlimBuilder(
+            new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory }
+        );
+        builder.Logging.ClearProviders();
+        builder.WebHost.ConfigureKestrel(o =>
+        {
+            o.Listen(IPAddress.Loopback, port);
+            o.Limits.MaxRequestBodySize = 1 << 20;
+        });
+        await using var app = builder.Build();
+        app.Use(
+            async (ctx, next) =>
+            {
+                if (ctx.Request.Host.Value != $"127.0.0.1:{ctx.Connection.LocalPort}")
+                {
+                    ctx.Response.StatusCode = 400;
+                    return;
+                }
+                ctx.Response.Headers.CacheControl = "no-store";
+                ctx.Response.Headers.XContentTypeOptions = "nosniff";
+                ctx.Response.Headers.ContentSecurityPolicy =
+                    "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'";
+                try
+                {
+                    await next();
+                }
+                catch (Exception e) when (!ctx.Response.HasStarted)
+                {
+                    ctx.Response.StatusCode = e is BadHttpRequestException bad
+                        ? bad.StatusCode
+                        : 400;
+                    ctx.Response.ContentType = "text/plain; charset=utf-8";
+                    await ctx.Response.WriteAsync(e.Message);
+                }
+            }
+        );
+        void Asset(string route, string name, string mime) =>
+            app.MapGet(route, () => Results.Stream(Assets.Open(name), mime));
+        Asset("/", "index.html", "text/html; charset=utf-8");
+        Asset("/help", "help.html", "text/html; charset=utf-8");
+        Asset("/examples", "examples.json", "application/json");
+        Asset("/examples/kermode", "kermode.json", "application/json");
+        Asset("/bear.png", "kermode-bear.png", "image/png");
+        Asset("/guides.png", "guides.png", "image/png");
+        foreach (string name in new[] { "app", "help", "player", "author" })
+        {
+            Asset($"/{name}.js", name + ".js", "text/javascript; charset=utf-8");
+            if (name != "author")
+                Asset($"/{name}.css", name + ".css", "text/css");
+        }
+        using var slots = new SemaphoreSlim(4);
+        app.MapPost(
+            "/render",
+            async (HttpRequest request) =>
+            {
+                if (!request.HasJsonContentType())
+                    return Results.BadRequest();
+                var r =
+                    await request.ReadFromJsonAsync<RenderRequest>()
+                    ?? throw new InvalidDataException("Missing request");
+                var ct = request.HttpContext.RequestAborted;
+                await slots.WaitAsync(ct);
+                try
+                {
+                    var drawing = Renderer.Draw(r.Source ?? "", r.Theme ?? "bloom");
+                    if (string.IsNullOrEmpty(r.Format))
+                        return Results.Json(drawing);
+                    var bytes = Export.Create(drawing, r.Format, 2, r.Scenario, r.Step, ct);
+                    return Results.Bytes(bytes, Export.Mime(r.Format));
+                }
+                finally
+                {
+                    slots.Release();
+                }
+            }
+        );
+        await app.StartAsync();
+        var url = app.Urls.Single();
+        Console.WriteLine($"Kermode running at {url}  •  Press Ctrl+C to stop");
+        if (open)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine($"Open {url} in your browser. {e.Message}");
+            }
+        }
+        await app.WaitForShutdownAsync();
+    }
+}

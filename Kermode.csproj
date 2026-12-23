@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>kermode</AssemblyName>
+    <RootNamespace>Kermode</RootNamespace>
+    <Version>0.1.0</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <EnableDefaultContentItems>false</EnableDefaultContentItems>
+    <RestoreSources>$(MSBuildThisFileDirectory)dotnet/deps/packages</RestoreSources>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+    <UseAppHost>true</UseAppHost>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Wasmtime" Version="[51.0.2]" />
+    <Compile Include="dotnet/*.cs" />
+    <InternalsVisibleTo Include="Kermode.Tests" />
+    <EmbeddedResource Include="ui/*;assets/*.png;dotnet/deps/naiad.wasm.gz" LogicalName="%(Filename)%(Extension)" />
+    <Content Include="licenses/*;skills/kermode-diagrams/SKILL.md;README.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="IncludeRuntimeNotices" AfterTargets="Publish" Condition="'$(SelfContained)' == 'true'">
+    <Copy SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT"
+          DestinationFiles="$(PublishDir)licenses/%(ResolvedRuntimePack.FrameworkName)-license.txt"
+          Condition="Exists('%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT')" />
+    <Copy SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES.TXT"
+          DestinationFiles="$(PublishDir)licenses/%(ResolvedRuntimePack.FrameworkName)-notices.txt"
+          Condition="Exists('%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES.TXT')" />
+  </Target>
+</Project>

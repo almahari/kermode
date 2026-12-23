@@ -1,0 +1,277 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using System.Xml.Linq;
+using Kermode;
+
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+
+// Exercise the published executable itself, including the embedded assets,
+// the first concurrent renders and the native Wasmtime library.
+if (args is ["--smoke", var folder])
+{
+    var exe = Path.GetFullPath(
+        Path.Combine(folder, OperatingSystem.IsWindows() ? "kermode.exe" : "kermode")
+    );
+    using var process = Process.Start(
+        new ProcessStartInfo(exe, "serve --port 0 --no-open")
+        {
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+        }
+    )!;
+    try
+    {
+        var line = await process.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(30));
+        var url =
+            line?.Split(' ').SingleOrDefault(s => s.StartsWith("http://127.0.0.1:"))
+            ?? throw new Exception($"Server failed to start: {line}");
+        using var http = new HttpClient(new HttpClientHandler { UseProxy = false })
+        {
+            BaseAddress = new Uri(url),
+        };
+        var requests = Enumerable
+            .Range(0, 16)
+            .Select(async i =>
+            {
+                string source = i % 2 == 0 ? "flowchart LR\nA --> B" : "kermode\nA -> B";
+                using var response = await http.PostAsJsonAsync(
+                    "/render",
+                    new { source, format = "png" }
+                );
+                response.EnsureSuccessStatusCode();
+                byte[] image = await response.Content.ReadAsByteArrayAsync();
+                Check(image is [137, 80, 78, 71, ..], "Missing PNG");
+            })
+            .ToArray();
+        await Task.WhenAll(requests);
+        Check((await http.GetStringAsync("/")).Contains("Kermode"), "Editor unavailable");
+        Console.WriteLine("Packaged editor and concurrent PNG rendering passed.");
+    }
+    finally
+    {
+        if (!process.HasExited)
+            process.Kill(entireProcessTree: true);
+        await process.WaitForExitAsync();
+    }
+    return;
+}
+
+void Check(bool ok, string message)
+{
+    if (!ok)
+        throw new Exception(message);
+}
+void Reject(Action action, string expected)
+{
+    try
+    {
+        action();
+    }
+    catch (InvalidDataException e)
+        when (e.Message.Contains(expected, StringComparison.OrdinalIgnoreCase))
+    {
+        return;
+    }
+    throw new Exception($"Expected error containing {expected}");
+}
+
+var catalogs = new[] { "examples.json", "kermode.json" }
+    .Select(n => JsonSerializer.Deserialize<Dictionary<string, string>>(Assets.Text(n))!)
+    .ToList();
+int total = 0;
+foreach (var catalog in catalogs)
+{
+    foreach (var (name, source) in catalog)
+    {
+        var d = Renderer.Draw(source, "bloom");
+        Check(XElement.Parse(d.Svg).Name.LocalName == "svg", name);
+        Check(
+            Export.Create(d, "png", .5, 0, null).AsSpan(1, 3).SequenceEqual("PNG"u8),
+            name + " PNG"
+        );
+        Check(Export.Create(d, "jpeg", .5, 0, null) is [255, 216, 255, ..], name + " JPEG");
+        total++;
+    }
+    foreach (string theme in Renderer.Themes)
+    {
+        var d = Renderer.Draw(catalog["Login walkthrough"], theme);
+        Check(d.Scene.Edges.Count == 4 && d.Scene.Nodes.Count == 5, theme + " login scene");
+        Check(
+            d.Tours is [{ Duration: 12000 }, { Name: "Invalid password", Duration: 10000 }],
+            theme + " schedules"
+        );
+        Check(d.Tours[0].Steps[3].Start == 7000, theme + " parallel");
+        foreach (var step in d.Tours.SelectMany(t => t.Steps))
+            Check(
+                step.Snippets is [{ Language: "sql" or "javascript" }, { Language: "log" }],
+                step.Title
+            );
+    }
+}
+Check(total == 51, "catalog coverage");
+Console.WriteLine(
+    $"Rendered {total} templates to SVG, PNG and JPEG and checked login in all {Renderer.Themes.Length} themes."
+);
+
+const string native = """
+    // A reusable component with literal punctuation
+    kermode
+    component service pill stroke #ef1234
+    service api "A & B // <tag>"
+    service queue "Queue"
+    api->queue "sends \"jobs\"" => db
+    database db "Data"
+    style queue fill #abcdef
+    place api -25 40
+    """;
+foreach (var theme in Renderer.Themes)
+{
+    var d = Renderer.Draw(native, theme);
+    Check(
+        d.Scene.Nodes["api"][0] == -25
+            && d.Svg.Contains("#abcdef")
+            && d.Svg.Contains("stroke-dasharray"),
+        "style/placement"
+    );
+    Check(XElement.Parse(d.Svg).Value.Contains("A & B // <tag>"), "escaping");
+    var m = Renderer.Draw("flowchart TD\nA --> B\n%% @place A 99 44", theme);
+    Check(m.Placeable && m.Scene.Nodes["A"] is [99, 44, ..], theme + " Mermaid manual placement");
+}
+foreach (var layout in new[] { "down", "up", "left", "right", "grid 2" })
+{
+    var p = Renderer.Draw($"kermode\nlayout {layout}\nA->B->C", "bloom").Scene.Nodes;
+    var a = p["A"];
+    var b = p["B"];
+    Check(
+        layout switch
+        {
+            "up" => a[1] > b[1],
+            "down" => a[1] < b[1],
+            "left" => a[0] > b[0],
+            "right" => a[0] < b[0],
+            _ => a[1] == b[1] && p["C"][1] > a[1],
+        },
+        layout
+    );
+}
+foreach (
+    var invalid in new[]
+    {
+        "a ->",
+        "layout grid 0",
+        "place a NaN 4",
+        "diamond a \"unfinished",
+        "style a fill red",
+        "box <bad>",
+        "component a circle fill #12",
+        "place typo 7 10",
+        "box a \"again\"",
+    }
+)
+    Reject(() => Renderer.Draw("kermode\nbox a\n" + invalid, "bloom"), "Line 3");
+Reject(() => Renderer.Draw("kermode pie\n\"A\" -1", "bloom"), "positive");
+Reject(() => Renderer.Draw("kermode\nA -> B", "unknown"), "theme");
+
+Drawing Script(string steps) =>
+    Renderer.Draw("kermode\nA -> B -> C\nwalkthrough \"Run\" {\n" + steps + "\n}", "bloom");
+foreach (var (join, expected) in new[] { ("all", 3000), ("any", 500), ("none", 0), ("2", 2000) })
+{
+    var tour = Script(
+        $$"""
+        step 1 {
+          parallel wait {{join}} {
+            branch "Lookup" {
+              flow A -> B duration 1s
+              flow B -> A duration 2s
+            }
+            pulse C duration 500ms
+            highlight B
+          }
+        }
+        step "Next" { flow B -> C duration 1s }
+        """
+    )
+        .Tours.Single();
+    Check(
+        tour.Steps[1].Start == expected && tour.Duration == Math.Max(expected + 1000, 3000),
+        join
+    );
+    Check(
+        tour.Events.Count == 5 && tour.Events.Any(e => e.Reverse && e.End == 3000),
+        "reverse flow"
+    );
+}
+var repeat = Script(
+    """
+    step "Retry" {
+      duration 500ms
+      background {
+        delay 1s
+        pulse C duration 5s
+      }
+      repeat 2 {
+        parallel {
+          flow A -> B
+          flow B -> C delay 250ms
+        }
+      }
+      wait
+      zoom C
+    }
+    """
+)
+    .Tours.Single();
+Check(
+    repeat.Pauses is [1500] && repeat.Events.Count == 6 && repeat.Duration == 6000,
+    "repeat and background"
+);
+foreach (
+    string bad in new[]
+    {
+        "pulse D",
+        "flow A -> C",
+        "delay -4s",
+        "repeat 101 { pulse A }",
+        "flow A -> B color red",
+        "parallel wait 2 { pulse B }",
+        "```log\nunclosed",
+    }
+)
+    Reject(() => Script("step 1 {\n" + bad + "\n}"), "Line 5");
+var demo = Script(
+    """
+    step "Test" {
+        ````html
+        </script><script>alert(2)</script>
+          ```
+
+        %% literal
+        ````
+        flow A -> B duration 100ms
+        zoom B duration 100ms
+    }
+    """
+);
+Check(
+    demo.Tours.Single().Steps[0].Snippets[0].Text.EndsWith("  ```\n\n%% literal"),
+    "literal snippet"
+);
+var html = Encoding.UTF8.GetString(Export.Create(demo, "html", 1, 0, null));
+Check(!html.Contains("</script><script>alert") && html.Contains("createPlayer("), "passive HTML");
+var animated = XElement.Parse(Encoding.UTF8.GetString(Export.Create(demo, "animated", 1, 0, null)));
+Check(animated.Descendants().Any(e => e.Name.LocalName == "animateMotion"), "animated path");
+Check(Export.Create(demo, "gif", 1, 0, null).AsSpan().StartsWith("GIF89a"u8), "GIF");
+Check(Export.Create(demo, "pdf", 1, 0, null).AsSpan().StartsWith("%PDF"u8), "PDF");
+Check(Export.Create(demo, "png", 1, 0, 0)[0] == 137, "snapshot");
+Reject(() => Export.Create(demo, "png", 1, 0, 1), "range");
+var longLog = Script("step 1 {\n```log\n" + new string('界', 2000) + "END\n```\npulse B\n}");
+Check(
+    Encoding
+        .UTF8.GetString(Export.Create(longLog, "svg", 1, 0, 0))
+        .Contains("Full text in the HTML export"),
+    "bounded log"
+);
+Console.WriteLine("Layouts, syntax, walkthrough scheduling, validation and exports passed.");

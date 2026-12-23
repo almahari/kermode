@@ -1,0 +1,22 @@
+[package]
+name = "naiad-adapter"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+naiad = "=0.2.1"
+naiad-core = "=0.2.1"
+naiad-raster = "=0.2.1"
+serde_json = "1"
+gif = "0.14"
+png = "0.18"
+kurbo = "0.13.2"
+
+[profile.release]
+opt-level = "s"
+strip = true
+panic = "abort"

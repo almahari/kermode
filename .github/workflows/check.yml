@@ -1,24 +1,49 @@
-name: Build and test
+name: Build and test .NET 8
 on: [push, pull_request]
+
+permissions:
+  contents: read
+
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: macos-latest
+            rid: osx-arm64
+          - os: windows-latest
+            rid: win-x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - run: rustup update stable
-      - run: cargo +stable test --locked
-      - run: cargo +stable build --locked --release
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet restore Kermode.csproj --locked-mode
+      - run: dotnet build Kermode.csproj --configuration Release --no-restore -warnaserror
+      - run: dotnet run --project tests/net8 --configuration Release
+      - name: Publish with the platform runtime
+        run: >-
+          dotnet publish Kermode.csproj -c Release -r ${{ matrix.rid }}
+          --self-contained true -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:RestoreAdditionalProjectSources=https://api.nuget.org/v3/index.json
+          -p:NuGetLockFilePath=obj/publish.lock.json -o publish
+      - name: Render with the packaged CLI
+        shell: bash
+        run: |
+          set -eo pipefail
+          ./publish/kermode example --syntax kermode "Login walkthrough" | ./publish/kermode render - --step 2 -o login.png
+          test -s login.png
+      - name: Start and exercise the packaged editor
+        run: dotnet tests/net8/bin/Release/net8.0/Kermode.Tests.dll --smoke publish
       - uses: actions/upload-artifact@v4
         with:
-          name: kermode-${{ matrix.os }}
+          name: kermode-dotnet8-${{ matrix.rid }}
           path: |
-            target/release/kermode
-            target/release/kermode.exe
-            skills/kermode-diagrams/SKILL.md
-            README.md
-            licenses/
+            publish/
+            !publish/*.pdb
           if-no-files-found: error

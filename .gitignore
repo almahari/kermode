@@ -2,3 +2,7 @@
 /.inbox
 .DS_Store
 /node_modules
+**/bin/
+**/obj/
+/dotnet/deps/adapter/target/
+/publish/

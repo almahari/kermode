@@ -1,23 +1,34 @@
-# Kermode
+# Kermode for .NET 8
 
-Write Kermode or Mermaid in a live two-pane editor or generate static diagrams and animated walkthroughs from a terminal. One Rust binary embeds the editor and runs the same rendering pipeline for both workflows. The editor uses your browser on loopback. Rendering runs locally and the CLI needs no browser or Node installation.
+Write Kermode or Mermaid in a two-pane editor, or turn a diagram into an image or animated walkthrough from the terminal. The editor, examples, mascot, themes, and playback controls are embedded. Both the editor and command line render locally.
 
-## Start
+## Start from source
 
-Install a recent stable Rust toolchain with [rustup](https://rustup.rs/). On Windows use the MSVC toolchain and Visual Studio C++ build tools. From this directory on Windows, macOS or Linux run
+Use the **.NET 8 SDK** on Windows, macOS or Linux (x64 or ARM64). From the checkout root on the `dotnet-8` branch run
 
 ```sh
-cargo install --locked --path .
-kermode
+dotnet restore Kermode.csproj --locked-mode
+dotnet run --project Kermode.csproj --no-restore
 ```
 
-For development use `cargo run --locked`. Rebuild after changing embedded files under `ui/`. The default address is http://127.0.0.1:4317. Use `kermode serve --port 0 --no-open` to print a free local URL without launching a browser. Stop the server with Ctrl+C.
+This opens http://127.0.0.1:4317. Use `dotnet run --project Kermode.csproj -- serve --port 0 --no-open` to print a free local address. Keep the terminal open and press Ctrl+C to stop. Rebuild after changing embedded files under `ui/`.
+
+A normal build works offline with a complete SDK 8 installation. The project uses the checked-in [local NuGet source and renderer](dotnet/deps/README.md). It requires no Rust toolchain, Cargo registry, Node.js, or external package feed. The C# backend uses ASP.NET Core, the original browser UI, and a bundled WebAssembly build of the same Naiad drawing library. The earlier Rust application remains under `src/` for comparison and is independent of the .NET build.
+
+## Run on another computer
+
+- **Self-contained package** — Extract the artifact for your OS and architecture. Run `kermode.exe` on Windows, or `chmod +x kermode` followed by `./kermode` on macOS or Linux. These packages include .NET. MP4 export requires a separate FFmpeg installation.
+- **Offline build for a computer with .NET 8** — Run `dotnet publish Kermode.csproj -c Release --self-contained false -o publish`. Copy the entire `publish` folder, including `runtimes`. On a machine with the ASP.NET Core 8 runtime or SDK, run `dotnet kermode.dll` inside that folder.
+
+For a self-contained release, the [build workflow](.github/workflows/check.yml) fetches Microsoft runtime packs from NuGet on the build machine. A company build can supply a local mirror of those packs instead. Normal SDK builds do not need those downloads.
 
 Choose **Templates** to try a diagram, or **Open** to read a plain UTF-8 Kermode or Mermaid file. Type in **Code**, select a preset from the preview toolbar, and use **Style** to edit flowchart nodes. Drag the divider to resize the panes. Drag the canvas to pan, scroll to zoom and click the fit icon to recenter. If an edit fails, the last valid diagram remains visible with an error.
 
 The browser keeps one local draft per server address. Opening a file or template replaces it and can be undone during that session. Use **Export → Kermode** or **Export → Mermaid** to keep the editable source. The preset picker is separate from source, so reuse the same theme when reopening or rendering from the terminal. The editor accepts requests up to 1 MiB. SVG preserves vector detail. PNG and JPG export at 2× with a solid background.
 
 ## Headless usage
+
+These examples assume `kermode` is on your PATH. From the checkout, replace it with `dotnet run --project Kermode.csproj --`. For repeated commands or SVG output on stdout, build once with `dotnet build -c Release` and use `dotnet bin/Release/net8.0/kermode.dll`.
 
 ```sh
 kermode example --syntax kermode
@@ -83,7 +94,7 @@ style revise fill #ffedd5 stroke #ea580c text #9a3412
 
 Use one instruction per line. IDs begin with an ASCII letter or underscore, then allow letters, digits, underscores and hyphens. Labels are single-line double-quoted strings with JSON escapes. Use `//` for comments and six-digit hex colors. Declare components before using them. Apply `style` and `place` after a node first appears. The Style tab writes those instructions. Reset removes the standalone overrides, preserving the declaration.
 
-Kermode flows support up to 500 nodes and 1,000 links. Automatic layout uses the Naiad graph engine with Kermode's own Rust parser and SVG drawing code. Grid and manually positioned links use direct lines. Check spacing and crossings when overriding the automatic route.
+Kermode flows support up to 500 nodes and 1,000 links. Automatic layout uses the Naiad graph engine with Kermode's own C# parser and SVG drawing code. Grid and manually positioned links use direct lines. Check spacing and crossings when overriding the automatic route.
 
 ### Messages and charts
 
@@ -186,7 +197,7 @@ walkthrough "Sign in" {
 }
 ````
 
-In **Walkthrough → Edit**, select **+ Code** or **+ Logs** and paste the text. A language label is optional. Save the step, then select a snippet in the player to pause and read it. **Copy** copies its full text. Try step 2 of **Login walkthrough**.
+In **Walkthrough → Edit**, select **+ Code** or **+ Logs** and paste the text. A language label is optional. Save the step, then select a snippet in the player to pause and read it. **Copy** copies its full text. Every step of **Login walkthrough** includes code and example logs for both outcomes.
 
 In source, place a fenced block directly inside the step. Use three backticks followed by a language name for code or `log` for logs. Close with the same number of backticks on a separate line. Use a longer fence if the text contains a fence. Kermode removes the opening fence’s indentation and preserves relative spacing and blank lines. Snippets are displayed literally and add no time. Remove secrets before sharing. The editor and HTML retain all snippets. Fixed exports show up to 18 rows of snippets per step, including labels and wrapped lines, with a notice for longer content.
 
@@ -230,7 +241,7 @@ kermode render login.kmd --step 4 -o session.png
 
 Kermode uses [Naiad 0.2.1](https://crates.io/crates/naiad/0.2.1) with all diagram features and [naiad-raster](https://crates.io/crates/naiad-raster). The [ten Kermode templates](ui/kermode.json) exercise the new syntax. The [41 runnable Mermaid examples](ui/examples.json) cover the [Mermaid 13.0.0 catalog](https://mermaid.js.org/intro/) including both C4 notations, four railroad syntaxes, JSON, YAML, ZenUML and Info. Coverage is by diagram family. Browser-specific interactions, custom plugin loading and identical output for every Mermaid input are outside the compatibility tests.
 
-`cargo test --locked` checks all enabled detectors against the examples, parses each SVG, exercises both raster formats and tests theme changes with placement. Run `cargo clippy --all-targets -- -D warnings` for linting. The [CI workflow](.github/workflows/check.yml) tests and builds release artifacts on all three operating systems.
+Run `dotnet run --project tests/net8 -c Release` for the offline .NET tests. They render every template in SVG, PNG and JPEG, check both login paths in every theme, and exercise layouts, validation, scheduling, snippets, and walkthrough exports. The [CI workflow](.github/workflows/check.yml) builds, tests and publishes packages for Windows, macOS and Linux.
 
 For optional browser checks, start the server, then in a second terminal run
 
@@ -243,4 +254,4 @@ node tests/walkthrough.cjs
 
 ## AI skill
 
-Copy [skills/kermode-diagrams](skills/kermode-diagrams/SKILL.md) into your agent's skills directory, such as `~/.codex/skills/kermode-diagrams`. With the CLI installed, ask the agent to use `$kermode-diagrams` to create a diagram and export it. The skill uses the example catalog, saves editable Kermode or Mermaid, and renders directly from the shell.
+Copy [skills/kermode-diagrams](skills/kermode-diagrams/SKILL.md) into your agent's skills directory, such as `~/.agents/skills/kermode-diagrams`. With the CLI installed, ask the agent to use `$kermode-diagrams` to create a diagram and export it. The skill uses the example catalog, saves editable Kermode or Mermaid, and renders directly from the shell.
