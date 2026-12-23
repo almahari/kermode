@@ -581,7 +581,84 @@ pub fn compile(tail: &str, first: usize, scene: &Scene) -> Result<Vec<Tour>> {
         c.tour.pauses.dedup();
         tours.push(c.tour);
     }
+    validate_scenes(&tours)?;
     Ok(tours)
+}
+
+fn validate_scenes(tours: &[Tour]) -> Result<()> {
+    use serde_json::Value;
+    let names: std::collections::HashSet<_> = tours.iter().map(|t| t.name.as_str()).collect();
+    for step in tours.iter().flat_map(|t| &t.steps) {
+        let mut seen = std::collections::HashSet::new();
+        for block in &step.snippets {
+            let language = block.language.as_str();
+            if !matches!(language, "scene" | "narration") {
+                continue;
+            }
+            let n = block.first;
+            if !seen.insert(language) {
+                return Err(format!("Line {n}: only one {language} block per step"));
+            }
+            if language == "narration" {
+                let valid = block
+                    .text
+                    .split_once(";base64,")
+                    .is_some_and(|(mime, body)| {
+                        let raw = body.trim_end_matches('=');
+                        matches!(
+                            mime,
+                            "data:audio/mpeg"
+                                | "data:audio/mp4"
+                                | "data:audio/ogg"
+                                | "data:audio/webm"
+                                | "data:audio/wav"
+                        ) && !raw.is_empty()
+                            && raw.len() + 2 >= body.len()
+                            && raw
+                                .bytes()
+                                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/'))
+                    });
+                if !valid {
+                    return Err(format!("Line {n}: attach a local audio file"));
+                }
+                continue;
+            }
+            let state = serde_json::from_str::<serde_json::Map<String, Value>>(&block.text)
+                .map_err(|_| format!("Line {n}: expected a JSON object inside scene"))?;
+            for (key, item) in state {
+                let valid = match key.as_str() {
+                    "variables" => item.is_object(),
+                    "queue" => item
+                        .as_object()
+                        .is_some_and(|v| v.values().all(Value::is_array)),
+                    "database" => item
+                        .as_object()
+                        .is_some_and(|v| v.values().all(Value::is_object)),
+                    "breakpoint" => item.is_boolean(),
+                    "lines" => item.as_array().is_some_and(|v| {
+                        v.iter()
+                            .all(|i| i.as_i64().is_some_and(|n| n > 0 && n <= i32::MAX as i64))
+                    }),
+                    "choices" => item.as_object().is_some_and(|v| {
+                        v.values()
+                            .all(|i| i.as_str().is_some_and(|s| names.contains(s)))
+                    }),
+                    "status" | "traceId" => item.is_string(),
+                    "request" | "response" | "payload" => true,
+                    _ => false,
+                };
+                if !valid {
+                    let hint = if key == "choices" {
+                        ". Use existing walkthrough names"
+                    } else {
+                        ""
+                    };
+                    return Err(format!("Line {n}: invalid scene field '{key}'{hint}"));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -719,6 +796,21 @@ step "Next" {{ flow B -> C duration 1s }}"#
         let html = String::from_utf8(d.export("html", 1., 0, None).unwrap()).unwrap();
         assert!(html.contains("界END"));
     }
+    #[test]
+    fn scene_metadata_and_audio_are_validated() {
+        for body in [
+            "```scene\n{bad}\n```",
+            "```scene\n{\"choices\":{\"Next\":\"Unknown\"}}\n```",
+            "```scene\n{\"queue\":{\"Q\":123}}\n```",
+            "```narration\nhttps://example.org/file.wav\n```",
+        ] {
+            let err = script(&format!("step 1 {{\n{body}\npulse B\n}}"))
+                .err()
+                .unwrap();
+            assert!(err.contains("Line 5"), "{err}");
+        }
+    }
+
     #[test]
     fn login_works_in_both_languages() {
         for catalog in [crate::NATIVE_EXAMPLES.as_str(), crate::EXAMPLES] {

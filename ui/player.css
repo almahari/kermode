@@ -220,3 +220,117 @@
     margin: 6px 0;
   }
 }
+
+.walk-header .walk-audio {
+  font-size: 12px;
+  padding: 4px 7px;
+}
+.walk-audio[aria-pressed="true"] {
+  color: #5c30da;
+  background: #f2edff;
+}
+.scene-info {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 12px;
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+.scene-info[hidden],
+.player .walk-audio[hidden] {
+  display: none;
+}
+.scene-info span,
+.scene-info .choice {
+  background: #f4f0ff;
+  color: #5835b3;
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+.scene-info .choice {
+  background: #673de1;
+  color: white;
+  border: none;
+  font-weight: 600;
+  height: auto;
+}
+.scene-info span.failed,
+.scene-info .removed {
+  background: #ffe6e8;
+  color: #ab2441;
+}
+.scene-info span.ok,
+.scene-info .changed {
+  background: #d9f6e9;
+  color: #166b50;
+}
+.scene-info details,
+.scene-info .queue,
+.scene-info table {
+  width: 100%;
+  border: 1px solid #e7e3f3;
+  border-radius: 7px;
+  padding: 6px 9px;
+  box-sizing: border-box;
+}
+.scene-info summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #5032a1;
+}
+.scene-info pre {
+  position: static;
+  white-space: pre-wrap;
+  padding: 8px 0 0;
+  margin: 0;
+  overflow: auto;
+  font: 12px/1.45 monospace;
+  max-height: 140px;
+}
+.scene-info .queue {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: auto;
+  white-space: nowrap;
+}
+.scene-info .queue .entering {
+  animation: queueIn 0.35s ease-out both;
+}
+.scene-info .queue .leaving {
+  animation: queueIn 0.45s ease-in reverse both;
+}
+@keyframes queueIn {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+}
+.scene-info caption {
+  text-align: left;
+  font-weight: 650;
+  margin: 0 0 4px;
+}
+.scene-info td {
+  padding: 4px;
+}
+.snippets .executing {
+  background: #6250b1;
+  color: white;
+  box-shadow: 0 0 0 2px #6250b1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-info .queue span {
+    animation: none;
+  }
+}
+@media (max-width: 520px) {
+  .walk-header {
+    flex-wrap: wrap;
+  }
+  .walk-header select {
+    max-width: 45%;
+  }
+}

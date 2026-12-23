@@ -36,7 +36,7 @@ impl Drawing {
                 .to_string()
                 .replace('<', "\\u003c")
                 .replace('>', "\\u003e");
-            return Ok(format!(r#"<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'"><title>Kermode walkthrough</title><style>{STYLES}body{{margin:0}}.player{{height:100dvh}}</style><script type="application/json" id="data">{data}</script><main class="player"></main><script>{PLAYER}
+            return Ok(format!(r#"<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; media-src data:; style-src 'unsafe-inline'"><title>Kermode walkthrough</title><style>{STYLES}body{{margin:0}}.player{{height:100dvh}}</style><script type="application/json" id="data">{data}</script><main class="player"></main><script>{PLAYER}
 createPlayer(document.querySelector('main'),JSON.parse(document.getElementById('data').textContent),{scenario});</script></html>"#).into_bytes());
         }
         let board = Board::new(self, t)?;
@@ -86,13 +86,16 @@ fn xml(s: &str) -> String {
 }
 // Fixed-size frames share a footer. Bound its height even for very long logs.
 fn snippet_caption(caption: &mut String, step: &Step, width: usize, dy: &mut usize) {
-    if step.snippets.is_empty() {
+    if step.snippets.iter().all(|b| b.language == "narration") {
         return;
     }
     const ROWS: usize = 18;
     let cols = (width - 64) / 12;
     let mut rows = Vec::new();
     'blocks: for block in &step.snippets {
+        if block.language == "narration" {
+            continue;
+        }
         let label = match block.language.to_ascii_lowercase().as_str() {
             "log" | "logs" => "Logs",
             "" => "Code",

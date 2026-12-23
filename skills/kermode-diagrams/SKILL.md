@@ -99,3 +99,20 @@ Use a short title and explanation for each step. Keep actions on separate lines.
 - Prefer `kermode render login.kmd -o login.html` for offline interactive playback of all scenarios.
 - Use `--animated -o demo.svg` for SMIL. Ordinary .svg is static. Use .gif, .mp4 or .pdf for a looping movie, video or step-by-step pages. Movies are limited to three minutes. MP4 requires local FFmpeg with libx264.
 - Select a scenario with `--scenario "Login"` and inspect representative snapshots using `--step 2 -o step.png`. Steps start at 1. Verify simultaneous activity during parallel steps and confirm that each response follows its intended return path.
+
+## Interactive scenes in Rust and .NET
+
+Use `kermode example --syntax kermode "Order replay"` as the tested reference. The Rust build runs with `cargo run --locked -- render demo.kmd -o demo.html`. The editor's Import dialog can convert local source files into diagrams. For a headless request, work directly with editable Kermode or Mermaid source and validate the result through the CLI.
+
+Place at most one fenced `scene` block with a JSON object in a step, alongside at least one action. For example, the following step targets an existing edge and two existing walkthrough names.
+
+````text
+step "Submit" {
+  ```scene
+  {"traceId":"T42","request":{"method":"POST","path":"/orders"},"variables":{"attempt":1},"queue":{"Jobs":["42"]},"choices":{"Save":"Saved","Timeout":"Unavailable"}}
+  ```
+  flow Client -> API
+}
+````
+
+Use `payload`, `request` and `response` for inspectable JSON. Use `status` for outcomes, `breakpoint` for a boolean pause on entry, and `lines` for a timed list of one-based snippet line numbers. Update variables and replace named queue arrays at each step. Use `"database":{"Orders":{"42":{"state":"paid"}}}` for a row replacement or set the row to null to delete it. State is private to each scenario. Repeat needed variables or trace IDs when branching. Preserve any existing `narration` fence containing a local audio data URI. Redact sensitive payloads and return HTML for interactive behavior. Do not represent a simulated failure or a replay as a real service call.

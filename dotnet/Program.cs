@@ -206,7 +206,7 @@ internal static class Program
                 ctx.Response.Headers.CacheControl = "no-store";
                 ctx.Response.Headers.XContentTypeOptions = "nosniff";
                 ctx.Response.Headers.ContentSecurityPolicy =
-                    "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'";
+                    "default-src 'self'; img-src 'self' blob: data:; media-src data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'";
                 try
                 {
                     await next();
@@ -229,10 +229,22 @@ internal static class Program
         Asset("/examples/kermode", "kermode.json", "application/json");
         Asset("/bear.png", "kermode-bear.png", "image/png");
         Asset("/guides.png", "guides.png", "image/png");
-        foreach (string name in new[] { "app", "help", "player", "author", "arrows" })
+        foreach (
+            string name in new[]
+            {
+                "app",
+                "help",
+                "player",
+                "author",
+                "arrows",
+                "studio",
+                "importers",
+                "js-yaml.min",
+            }
+        )
         {
             Asset($"/{name}.js", name + ".js", "text/javascript; charset=utf-8");
-            if (name is not ("author" or "arrows"))
+            if (name is "app" or "help" or "player" or "studio")
                 Asset($"/{name}.css", name + ".css", "text/css");
         }
         using var slots = new SemaphoreSlim(4);

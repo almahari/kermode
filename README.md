@@ -1,4 +1,4 @@
-# Kermode for .NET 8
+# Kermode for .NET 8 and Rust
 
 Write Kermode or Mermaid in a two-pane editor, or turn a diagram into an image or animated walkthrough from the terminal. The editor, examples, mascot, themes, and playback controls are embedded. Both the editor and command line render locally.
 
@@ -24,7 +24,40 @@ For a self-contained release, the [build workflow](.github/workflows/check.yml) 
 
 Choose **Templates** to try a diagram, or **Open** to read a plain UTF-8 Kermode or Mermaid file. Type in **Code**, select a preset from the preview toolbar, and use **Style** to edit flowchart nodes. Drag the divider to resize the panes. Drag the canvas to pan, scroll to zoom and click the fit icon to recenter. If an edit fails, the last valid diagram remains visible with an error.
 
-The browser keeps one local draft per server address. Opening a file or template replaces it and can be undone during that session. Use **Export → Kermode** or **Export → Mermaid** to keep the editable source. The preset picker is separate from source, so reuse the same theme when reopening or rendering from the terminal. The editor accepts requests up to 1 MiB. SVG preserves vector detail. PNG and JPG export at 2× with a solid background.
+The browser keeps local tabs per server address. Opening a file or template replaces the current tab and can be undone during the session. Use **Export → Kermode** or **Export → Mermaid** to keep the editable source. Reuse the same theme when reopening or rendering from the terminal. The editor accepts requests up to 1 MiB. SVG preserves vector detail. PNG and JPG export at 2× with a solid background.
+
+### Rust build
+
+With a Rust toolchain supporting edition 2024, run `cargo run --locked -- serve --port 4317` or `cargo build --release --locked`. Cargo needs the packages in `Cargo.lock` available locally or through its registry. Both backends embed the same editor, importers and interactive player. The additional native arrow styling options are specific to .NET.
+
+### Editing diagrams
+
+- In Code, select **+** for another local draft. Each tab retains its own name, theme, source and session undo history. Closing a tab removes its local draft.
+- Use **Tools** or Ctrl+Space to suggest commands and node IDs. Hover over keywords for hints. Select an error to jump to the reported line.
+- Use F2 to rename a node in a flowchart. This updates recognized references, including walkthrough actions, and preserves quoted labels and fenced content. Use F12 to find its definition. Click a node or link in Preview to navigate simple flowcharts. For complex Mermaid syntax check the selected source line before editing.
+- Use Ctrl+F or Command+F to find text, highlight matching nodes, and replace one or all literal matches. Shift+Alt+F formats common flowchart lines and indents walkthrough blocks.
+- **Tools → Fold & navigate** shows collapsible groups, walkthroughs and snippets. Click a line to edit it. Select text and use **Insert snippet** to save a reusable fragment in this browser.
+
+### Import from data or code
+
+Select **Import**, choose a format, then paste text or select local files. **Try example** supplies a working input for each format. **Generate source** checks the generated diagram with your local renderer. Review and edit the output, then choose **Open in new tab**. Only the resulting diagram becomes a draft. Remove sensitive data before importing or sharing.
+
+| Input | What becomes a diagram |
+| --- | --- |
+| SQL DDL | Tables, columns, simple primary keys and references. The ER view assumes one-to-many relationships. |
+| OpenAPI or Swagger | HTTP paths, operations, service tags and response codes from JSON or YAML |
+| JSON or XML | Keys, types, nested elements and attribute names. Values are omitted. |
+| Docker Compose | Services, dependencies, links and named volumes |
+| Kubernetes | Manifest collections, workload selectors, ingress routes and containers |
+| Terraform | Resource, data and module blocks with direct HCL references |
+| C# | Select a solution together with its project files to include ProjectReference edges. A solution alone can omit dependencies. |
+| Java | Declared classes and interfaces, inheritance and simple type references across selected files |
+| HAR | HTTP request and response sequence. Paths remain visible. Headers, query strings and bodies are omitted. |
+| OpenTelemetry | OTLP JSON resourceSpans or a spans array. Each trace becomes a walkthrough in start order. Playback scales durations to 0.9–8 seconds and the displayed latency retains the measured milliseconds. |
+| Git | Paste `git log --all --pretty=format:"%h\|%p\|%s"` output for a commit graph including merges. |
+| Logs | Timestamped lines or JSON Lines as an event timeline |
+
+Imports run in the browser. They read common declarations and relationships without executing projects, resolving external references or evaluating infrastructure plans. Check inferred dependencies, particularly for dynamic configurations, aliases and complex SQL. Use small excerpts for large systems. File inputs are limited to 5 MiB in total and most graph imports to 300 nodes. YAML support uses a bundled copy of [js-yaml 4.3.2](licenses/js-yaml.txt).
 
 ## Headless usage
 
@@ -257,6 +290,45 @@ In source, place a fenced block directly inside the step. Use three backticks fo
 
 Use closing braces to end blocks. Nested groups share the timeline. Give each scenario a distinct name to show conditional outcomes such as success and failure. The viewer chooses a scenario. The player does not execute application logic. Diagrams use exact node IDs. Each scenario supports 2,048 expanded actions and up to 24 hours.
 
+### Interactive scenes
+
+Try **Templates → Kermode → Order replay**. Inspect the request, play to the breakpoint, then choose a database outcome. Choose Timeout, Retry and Recovered to see a failure path without contacting a real system.
+
+Use **Walkthrough → Edit → + Scene**, or put one `scene` fence directly inside a step alongside actions. Use valid JSON. In Mermaid prefix every walkthrough line, including the fences, with `%% `.
+
+````text
+kermode
+App -> Orders
+walkthrough "Submit" {
+  step "Send" {
+    ```scene
+    {
+      "traceId": "order-42",
+      "request": {"method":"POST","path":"/orders","body":{"id":42}},
+      "variables": {"attempt":1},
+      "queue": {"Jobs":["#42"]},
+      "choices": {"Save":"Complete","Retry":"Submit"}
+    }
+    ```
+    flow App -> Orders
+  }
+}
+walkthrough "Complete" {
+  step "Confirm" {
+    ```scene
+    {"database":{"Orders":{"42":{"state":"paid"}}},"response":{"status":201},"status":"ok"}
+    ```
+    flow Orders -> App
+  }
+}
+````
+
+- `request`, `response` and `payload` add inspectable details. Click the moving label or open the corresponding panel.
+- `traceId` and `variables` carry forward inside a scenario. Set a variable to null to remove it. `queue` replaces the listed queues with arrays of messages. `database` maps table names to records keyed by ID. A record replaces the previous value, and null deletes it. Seeking reconstructs state from the start of that scenario.
+- `"lines":[1,3,4]` highlights one-based lines in the selected code block in order across the step. `"breakpoint":true` stops playback when entering the step. `choices` maps buttons to existing scenario names. Selecting a choice starts that scenario at its first step with fresh state.
+- `status` adds a badge and an optional sound cue. Use **+ Audio** to attach a local recording up to 600 KiB to a step. Use short clips that fit the step duration and total request limit. Enable **Sound** to hear them. Audio is embedded as a `narration` fence and is included in exported source and HTML.
+- Use **HTML** for interactive choices, state displays, sound and narration. Static and timed visual exports follow one scenario and show the underlying scene JSON as snippet text.
+
 ### Share a walkthrough
 
 ```sh
@@ -277,7 +349,7 @@ kermode render login.kmd --step 4 -o session.png
 
 ## Coverage and tests
 
-Kermode uses [Naiad 0.2.1](https://crates.io/crates/naiad/0.2.1) with all diagram features and [naiad-raster](https://crates.io/crates/naiad-raster). The [eleven Kermode templates](ui/kermode.json) exercise the new syntax. The [41 runnable Mermaid examples](ui/examples.json) cover the [Mermaid 13.0.0 catalog](https://mermaid.js.org/intro/) including both C4 notations, four railroad syntaxes, JSON, YAML, ZenUML and Info. Coverage is by diagram family. Browser-specific interactions, custom plugin loading and identical output for every Mermaid input are outside the compatibility tests.
+Kermode uses [Naiad 0.2.1](https://crates.io/crates/naiad/0.2.1) with all diagram features and [naiad-raster](https://crates.io/crates/naiad-raster). The [twelve Kermode templates](ui/kermode.json) exercise the new syntax. The [41 runnable Mermaid examples](ui/examples.json) cover the [Mermaid 13.0.0 catalog](https://mermaid.js.org/intro/) including both C4 notations, four railroad syntaxes, JSON, YAML, ZenUML and Info. Coverage is by diagram family. Browser-specific interactions, custom plugin loading and identical output for every Mermaid input are outside the compatibility tests.
 
 Run `dotnet run --project tests/net8 -c Release` for the offline .NET tests. They render every template in SVG, PNG and JPEG, check both login paths in every theme, and exercise layouts, validation, scheduling, snippets, and walkthrough exports. The [CI workflow](.github/workflows/check.yml) builds, tests and publishes packages for Windows, macOS and Linux.
 
@@ -288,6 +360,9 @@ npm install --no-save --package-lock=false playwright
 npx playwright install chromium firefox webkit
 node tests/editor.cjs
 node tests/walkthrough.cjs
+node tests/studio.cjs
+node tests/importers.cjs
+node tests/scenes.cjs
 ```
 
 ## AI skill

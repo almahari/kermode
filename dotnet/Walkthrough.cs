@@ -340,5 +340,76 @@ internal sealed class Walkthrough(Scene scene)
                 throw Error($"Duplicate walkthrough '{name}'");
             drawing.Tours.Add(new Walkthrough(drawing.Scene).Build(block, name));
         }
+        var names = drawing.Tours.Select(t => t.Name).ToHashSet();
+        foreach (var step in drawing.Tours.SelectMany(t => t.Steps))
+        {
+            var seen = new HashSet<string>();
+            foreach (var block in step.Snippets.Where(s => s.Language is "scene" or "narration"))
+            {
+                if (!seen.Add(block.Language))
+                    throw Error($"Line {block.First}: only one {block.Language} block per step");
+                if (block.Language == "narration")
+                {
+                    if (
+                        !Regex.IsMatch(
+                            block.Text,
+                            @"^data:audio/(mpeg|mp4|ogg|webm|wav);base64,[A-Za-z0-9+/]+={0,2}$"
+                        )
+                    )
+                        throw Error($"Line {block.First}: attach a local audio file");
+                    continue;
+                }
+                At(block.First, () => ValidateScene(block.Text, names));
+            }
+        }
+    }
+
+    private static bool ValidateScene(string text, HashSet<string> names)
+    {
+        JsonElement state;
+        try
+        {
+            state = JsonSerializer.Deserialize<JsonElement>(text);
+        }
+        catch (JsonException)
+        {
+            throw Error("Expected a JSON object inside scene");
+        }
+        if (state.ValueKind != JsonValueKind.Object)
+            throw Error("Expected a JSON object inside scene");
+        foreach (var field in state.EnumerateObject())
+        {
+            var item = field.Value;
+            bool obj = item.ValueKind == JsonValueKind.Object;
+            bool valid = field.Name switch
+            {
+                "variables" => obj,
+                "queue" => obj
+                    && item.EnumerateObject().All(p => p.Value.ValueKind == JsonValueKind.Array),
+                "database" => obj
+                    && item.EnumerateObject().All(p => p.Value.ValueKind == JsonValueKind.Object),
+                "breakpoint" => item.ValueKind is JsonValueKind.True or JsonValueKind.False,
+                "lines" => item.ValueKind == JsonValueKind.Array
+                    && item.EnumerateArray()
+                        .All(v =>
+                            v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) && n > 0
+                        ),
+                "choices" => obj
+                    && item.EnumerateObject()
+                        .All(p =>
+                            p.Value.ValueKind == JsonValueKind.String
+                            && names.Contains(p.Value.GetString()!)
+                        ),
+                "status" or "traceId" => item.ValueKind == JsonValueKind.String,
+                "request" or "response" or "payload" => true,
+                _ => false,
+            };
+            if (!valid)
+                throw Error(
+                    $"Invalid scene field '{field.Name}'"
+                        + (field.Name == "choices" ? ". Use existing walkthrough names" : "")
+                );
+        }
+        return true;
     }
 }

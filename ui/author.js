@@ -176,13 +176,35 @@ function replaceLines(first, last, added, index, step) {
 function addSnippet(language, text = "") {
   const field = $("snippetEditor").content.firstElementChild.cloneNode(true);
   const logs = /^logs?$/i.test(language);
-  const kind = logs ? "Logs" : "Code";
+  const voice = language === "narration",
+    scene = language === "scene";
+  const kind = voice
+    ? "Narration"
+    : scene
+      ? "Scene JSON"
+      : logs
+        ? "Logs"
+        : "Code";
   field.querySelector("legend").textContent = kind;
   const input = field.querySelector("input");
-  input.hidden = logs;
+  input.hidden = logs || scene || voice;
   input.value = language;
   const area = field.querySelector("textarea");
   area.value = text;
+  if (voice) {
+    area.hidden = true;
+    const preview = document.createElement("audio");
+    preview.controls = true;
+    preview.src = text;
+    field.append(preview);
+  }
+  if (scene) {
+    area.rows = 8;
+    const note = document.createElement("p");
+    note.textContent =
+      "Use JSON for request, response, payload, variables, traceId, status, queue, database, lines, breakpoint or choices. Each choice points to a scenario name.";
+    field.append(note);
+  }
   area.setAttribute("aria-label", kind);
   area.placeholder = logs
     ? "Paste log lines with sensitive data removed"
@@ -224,6 +246,62 @@ function editStep(tour, i) {
   $("stepSnippets").replaceChildren();
   $("addCode").onclick = () => addSnippet("").focus();
   $("addLogs").onclick = () => addSnippet("log").focus();
+  $("addScene").onclick = () => {
+    const existing = $("stepSnippets").querySelector(
+      '[aria-label="Scene JSON"]',
+    );
+    (
+      existing ||
+      addSnippet(
+        "scene",
+        JSON.stringify(
+          {
+            traceId: "demo-1",
+            request: { method: "GET", path: "/orders" },
+            variables: { attempt: 1 },
+            status: "ok",
+            lines: [1, 2],
+            breakpoint: false,
+          },
+          null,
+          2,
+        ),
+      )
+    ).focus();
+  };
+  $("addVoice").onclick = () => $("recording").click();
+  $("recording").onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    const mime = file.type
+      .replace("audio/x-wav", "audio/wav")
+      .replace("audio/x-m4a", "audio/mp4");
+    if (
+      !/^audio\/(mpeg|mp4|wav|webm|ogg)$/.test(mime) ||
+      file.size > 600 * 1024
+    ) {
+      $("stepError").textContent =
+        "Choose an MP3, M4A, WAV, OGG or WebM recording under 600 KiB. The entire diagram must fit in 1 MiB.";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (!modal.open) return;
+      $("stepSnippets")
+        .querySelector('[aria-label="Narration"]')
+        ?.closest("fieldset")
+        .remove();
+      addSnippet(
+        "narration",
+        "data:" + mime + ";base64," + reader.result.split(",")[1],
+      );
+      $("stepError").textContent = "";
+    };
+    reader.onerror = () =>
+      ($("stepError").textContent = "The audio file could not be read.");
+    reader.readAsDataURL(file);
+  };
   const actionCode = [];
   if (s) {
     for (const snippet of s.snippets)

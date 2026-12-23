@@ -6,6 +6,8 @@ let player,
   wantedScenario = 0,
   wantedStep = 0;
 const icons = {
+  import: "M12 3v12m-5-5 5 5 5-5M4 5v15h16V5",
+  find: "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6",
   help: "M22 12a10 10 0 11-20 0 10 10 0 1120 0M9 9a3 3 0 116 0c0 2-3 2-3 5m0 3h.01",
   play: "M5 3L20 12L5 21Z",
   edit: "M14 5l5 5M4 20l5-1L21 7a2 2 0 00-5-5L4 14z",
@@ -80,6 +82,7 @@ function toast(text) {
 }
 function save() {
   try {
+    studio.save();
     localStorage.setItem(
       "draft",
       JSON.stringify({ source: source.value, theme, name: $("name").value }),
@@ -132,6 +135,7 @@ function isNative() {
   return header?.split(/\s+/)[0] === "kermode";
 }
 function update() {
+  studio.changed();
   player?.pause();
   $("author").inert = true;
   const native = isNative();
@@ -172,6 +176,7 @@ function sync() {
   $("cursor").textContent =
     "Ln " + lines.length + ", Col " + (lines.at(-1).length + 1);
   const css = getComputedStyle(source);
+  studio.align(css);
   $("line").style.top =
     parseFloat(css.paddingTop) +
     (lines.length - 1) * parseFloat(css.lineHeight) -
@@ -278,6 +283,7 @@ async function preview(id) {
     refreshArrows(svg);
     $("author").inert = false;
     mountWalk(data);
+    studio.rendered(svg);
     layout();
   } catch (e) {
     if (id !== version) return;
@@ -287,6 +293,7 @@ async function preview(id) {
     setValid(false);
     $("status").textContent = "Check diagram code";
     $("error").textContent = e.message;
+    studio.error(e.message);
     $("error").hidden = false;
     $("custom").hidden = true;
   }
@@ -306,6 +313,7 @@ function layout() {
     left: w / 2 + dx + "px",
     top: h / 2 - 25 + dy + "px",
   });
+  $("hitMap").style.cssText = drawing.style.cssText;
   $("zoom").textContent = Math.round(scale * 100) + "%";
 }
 function zoom(value) {
@@ -361,6 +369,7 @@ $("expand").onclick = () => {
   $("expand").firstChild.innerHTML = icon(full ? "collapse" : "expand");
 };
 function tab(style, walk = false) {
+  studio.mode(style || walk);
   $("walk").classList.toggle("active", walk);
   $("author").hidden = !walk;
   $("settings").hidden = !style;
@@ -499,12 +508,13 @@ function apply(reset) {
 $("apply").onclick = () => apply(false);
 $("reset").onclick = () => apply(true);
 function menus(except) {
-  for (const id of ["themes", "exports"])
+  for (const id of ["themes", "exports", "commands"])
     if (id !== except) $(id).hidden = true;
 }
 for (const [trigger, popup] of [
   ["export", "exports"],
   ["theme", "themes"],
+  ["editTools", "commands"],
 ]) {
   $(trigger).onclick = () => {
     menus(popup);
@@ -626,6 +636,7 @@ async function start() {
   try {
     draft = JSON.parse(localStorage.getItem("draft"));
   } catch {}
+  draft = studio.restore(draft);
   theme = Object.hasOwn(colors, draft?.theme) ? draft.theme : "bloom";
   loadSource(
     draft?.name ?? "Order fulfillment",
@@ -642,6 +653,8 @@ function importLesson() {
 window.addEventListener("pageshow", (e) => {
   if (e.persisted) importLesson();
 });
+const studio = setupStudio();
+setupImports(studio);
 start()
   .then(importLesson)
   .catch((e) => toast(e.message));

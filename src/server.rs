@@ -30,7 +30,7 @@ fn serve(server: &Server, host: &str) {
             .with_header(Header::from_bytes("Content-Type",mime).unwrap())
             .with_header("X-Content-Type-Options: nosniff".parse::<Header>().unwrap())
             .with_header("Cache-Control: no-store".parse::<Header>().unwrap())
-            .with_header("Content-Security-Policy: default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'".parse::<Header>().unwrap());
+            .with_header("Content-Security-Policy: default-src 'self'; img-src 'self' blob: data:; media-src data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'".parse::<Header>().unwrap());
         let _ = request.respond(response);
     }
 }
@@ -74,6 +74,21 @@ fn handle(req: &mut Request, host: &str) -> Result<(&'static str, Vec<u8>), Stri
         (&Method::Get, "/arrows.js") => Ok((
             "text/javascript; charset=utf-8",
             include_bytes!("../ui/arrows.js").to_vec(),
+        )),
+        (&Method::Get, "/studio.js") => Ok((
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/studio.js").to_vec(),
+        )),
+        (&Method::Get, "/studio.css") => {
+            Ok(("text/css", include_bytes!("../ui/studio.css").to_vec()))
+        }
+        (&Method::Get, "/js-yaml.min.js") => Ok((
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/js-yaml.min.js").to_vec(),
+        )),
+        (&Method::Get, "/importers.js") => Ok((
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/importers.js").to_vec(),
         )),
         (&Method::Get, "/") => Ok((
             "text/html; charset=utf-8",

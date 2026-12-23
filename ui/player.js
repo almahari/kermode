@@ -4,7 +4,7 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
   root.innerHTML = `<div class="stage"></div>
     <div class="walk-panel">
       <div class="walk-header"><span class="walk-count"></span><select aria-label="Scenario"></select></div>
-      <div class="walk-copy" aria-live="polite"><strong></strong><p></p><div class="lanes"></div><div class="snippets" hidden></div></div>
+      <div class="walk-copy" aria-live="polite"><strong></strong><p></p><div class="lanes"></div><div class="scene-info" hidden></div><div class="snippets" hidden></div></div>
       <input aria-label="Playback position" type="range" min="0" step="1" value="0">
       <div class="walk-controls">
         <button title="Restart">↺</button><button title="Previous step">❮</button>
@@ -16,6 +16,7 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
   const get = (q) => root.querySelector(q);
   const [restart, previous, play, next, loop] = root.querySelectorAll("button");
   const [scenario, speed] = root.querySelectorAll("select");
+  const scenes = createScenePanel(root, data, pause, choose, speed);
   const range = get("input"),
     stage = get(".stage");
   data.tours.forEach((t, i) => scenario.add(new Option(t.name, i)));
@@ -100,7 +101,7 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
     });
     function select(i) {
       buttons.forEach((b, j) => b.setAttribute("aria-pressed", i === j));
-      code.textContent = snippets[i].text;
+      scenes.code(code, snippets[i].text);
       pre.scrollTop = pre.scrollLeft = 0;
       copy.textContent = "Copy";
     }
@@ -136,7 +137,14 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
       .map((e) => e.start + "-" + e.end + "-" + e.from)
       .join(",");
     if (step !== idx || signature !== last) {
-      if (step !== idx) showSnippets(tour.steps[idx].snippets);
+      if (step !== idx) {
+        scenes.show(idx, time, playing);
+        showSnippets(
+          tour.steps[idx].snippets.filter(
+            (s) => !["scene", "narration"].includes(s.language),
+          ),
+        );
+      }
       step = idx;
       last = signature;
       const s = tour.steps[idx];
@@ -156,6 +164,7 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
       }
     }
     get("output").textContent = clock(time) + " / " + clock(tour.duration);
+    scenes.update(time);
     previous.disabled = idx === 0;
     next.disabled = idx === tour.steps.length - 1;
     overlay.replaceChildren();
@@ -220,6 +229,7 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
           stroke: "white",
           "stroke-width": 2,
         });
+        scenes.packet(make, p, color);
       }
     }
     for (const n of nodes) {
@@ -233,6 +243,7 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
     onChange({ time, step, index: scenario.selectedIndex, playing, tour });
   }
   function pause() {
+    scenes.pause();
     cancelAnimationFrame(frame);
     playing = false;
     play.textContent = "▶";
@@ -241,11 +252,13 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
   function tick(now) {
     const to = time + (now - then) * parseFloat(speed.value);
     then = now;
-    const gate = tour.pauses.find((p) => p > time && p <= to);
+    const gate = scenes.gates.find((p) => p.time > time && p.time <= to);
     if (gate !== undefined) {
       pause();
-      display(gate, -1, true);
-      get(".walk-count").textContent += " · Press play to continue";
+      display(gate.time, -1, gate.hold);
+      get(".walk-count").textContent += gate.choice
+        ? " · Choose a path"
+        : " · Press play to continue";
       return;
     }
     if (to >= tour.duration) {
@@ -271,11 +284,12 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
       return;
     }
     if (time >= tour.duration) display(0);
-    else if (tour.pauses.includes(time)) {
+    else if (scenes.gates.some((g) => g.time === time && g.hold)) {
       step = -1;
       display(time);
     }
     playing = true;
+    scenes.play(time);
     play.textContent = "Ⅱ";
     play.title = "Pause";
     then = performance.now();
@@ -293,6 +307,7 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
   function choose(idx) {
     scenario.selectedIndex = idx;
     tour = data.tours[idx];
+    scenes.load(tour);
     range.max = tour.duration;
     step = -1;
     last = "";
@@ -313,6 +328,269 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
     },
     get step() {
       return step;
+    },
+  };
+}
+
+// Reconstruct state from the selected scenario on every step change, so
+// seeking backwards cannot leave future records or messages on screen.
+function createScenePanel(root, data, pause, choose, speed) {
+  const panel = root.querySelector(".scene-info");
+  let steps,
+    states,
+    gates = [],
+    at = 0,
+    state = {},
+    voice,
+    enabled = false,
+    ctx,
+    clock = 0,
+    lines = [],
+    highlight = -1,
+    details,
+    paused = true;
+  function add(parent, tag, text, cls = "") {
+    const el = document.createElement(tag);
+    el.className = cls;
+    el.textContent = text;
+    parent.append(el);
+    return el;
+  }
+  const printable = (value) =>
+    typeof value === "string" ? value : JSON.stringify(value);
+  const audio = add(
+    root.querySelector(".walk-header"),
+    "button",
+    "Sound off",
+    "walk-audio",
+  );
+  audio.hidden = !data.tours.some((t) =>
+    t.steps.some((s) =>
+      s.snippets.some((b) => ["scene", "narration"].includes(b.language)),
+    ),
+  );
+  audio.setAttribute("aria-pressed", "false");
+  function stop() {
+    voice?.pause();
+    paused = true;
+  }
+  function play(time) {
+    paused = false;
+    if (!enabled) return;
+    if (voice) {
+      voice.playbackRate = Number.parseFloat(speed.value);
+      voice.currentTime = Math.max(0, (time - steps[at].start) / 1000);
+      voice.play().catch(() => {
+        audio.title = "Unable to play this recording in this browser.";
+      });
+    } else if (ctx && state.status) {
+      const osc = ctx.createOscillator(),
+        gain = ctx.createGain();
+      osc.frequency.value = /error|timeout|failure/i.test(state.status)
+        ? 196
+        : 523;
+      osc.connect(gain).connect(ctx.destination);
+      gain.gain.setValueAtTime(0.045, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.16);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.17);
+    }
+  }
+  speed.onchange = () => {
+    if (voice) voice.playbackRate = Number.parseFloat(speed.value);
+  };
+  audio.onclick = () => {
+    enabled = !enabled;
+    audio.setAttribute("aria-pressed", enabled);
+    audio.textContent = enabled ? "Sound on" : "Sound off";
+    if (!enabled) {
+      voice?.pause();
+      return;
+    }
+    if (window.AudioContext) {
+      ctx ??= new AudioContext();
+      ctx.resume();
+    }
+    if (!paused) play(clock);
+  };
+  function load(tour) {
+    steps = tour.steps;
+    states = steps.map((s) => {
+      const scene = s.snippets.find((b) => b.language === "scene");
+      return scene ? JSON.parse(scene.text) : {};
+    });
+    gates = tour.pauses.map((time) => ({ time, hold: true }));
+    states.forEach((s, i) => {
+      if (s.breakpoint) gates.push({ time: steps[i].start, hold: false });
+      if (Object.keys(s.choices || {}).length)
+        gates.push({ time: steps[i].end, hold: true, choice: true });
+    });
+    gates.sort((a, b) => a.time - b.time);
+  }
+  function show(i, time, playing) {
+    at = i;
+    state = states[i];
+    lines = [];
+    highlight = -1;
+    details = null;
+    stop();
+    const recording = steps[i].snippets.find((s) => s.language === "narration");
+    voice = recording ? new Audio(recording.text) : null;
+    if (playing) play(time);
+    panel.replaceChildren();
+    const vars = new Map(),
+      queues = new Map(),
+      tables = new Map(),
+      previousQueues = new Map();
+    let trace;
+    for (let j = 0; j <= i; j++) {
+      const entry = states[j];
+      trace = entry.traceId ?? trace;
+      for (const [key, value] of Object.entries(entry.variables || {})) {
+        if (value === null) vars.delete(key);
+        else vars.set(key, value);
+      }
+      for (const [key, value] of Object.entries(entry.queue || {})) {
+        if (j === i) previousQueues.set(key, queues.get(key) || []);
+        queues.set(key, value);
+      }
+      for (const [table, changes] of Object.entries(entry.database || {})) {
+        if (!tables.has(table)) tables.set(table, new Map());
+        const rows = tables.get(table);
+        for (const [id, row] of Object.entries(changes)) {
+          if (row === null) rows.delete(id);
+          else rows.set(id, row);
+        }
+      }
+    }
+    if (state.status)
+      add(
+        panel,
+        "span",
+        state.status,
+        /error|timeout|failure/i.test(state.status) ? "failed" : "ok",
+      );
+    if (trace) add(panel, "span", "Trace " + trace);
+    if (state.breakpoint) add(panel, "span", "Breakpoint");
+    if (recording) add(panel, "span", "Narration");
+    for (const [key, value] of vars)
+      add(panel, "span", key + " = " + printable(value));
+    for (const [key, values] of queues) {
+      const row = add(panel, "div", "", "queue");
+      add(row, "b", key + "  ·  " + values.length);
+      const before = (previousQueues.get(key) ?? values).map(printable);
+      for (const value of values) {
+        const label = printable(value),
+          existing = before.indexOf(label);
+        add(row, "span", label, existing < 0 ? "entering" : "");
+        if (existing >= 0) before.splice(existing, 1);
+      }
+      for (const label of before) add(row, "span", label + " →", "leaving");
+    }
+    for (const [name, rows] of tables) {
+      const table = add(panel, "table", "");
+      add(table, "caption", name + " · " + rows.size + " rows");
+      for (const [id, value] of rows) {
+        const row = table.insertRow();
+        row.insertCell().textContent = id;
+        row.insertCell().textContent = printable(value);
+        if (Object.hasOwn(state.database?.[name] || {}, id))
+          row.className = "changed";
+      }
+      for (const [id, value] of Object.entries(state.database?.[name] || {})) {
+        if (value === null) {
+          const row = table.insertRow();
+          row.className = "removed";
+          row.insertCell().textContent = id;
+          row.insertCell().textContent = "Deleted";
+        }
+      }
+    }
+    for (const [label, target] of Object.entries(state.choices || {})) {
+      const b = add(panel, "button", label + " →", "choice");
+      b.onclick = () => choose(data.tours.findIndex((t) => t.name === target));
+    }
+    for (const field of ["request", "response", "payload"]) {
+      if (!Object.hasOwn(state, field)) continue;
+      const item = add(panel, "details", "");
+      details ??= item;
+      add(item, "summary", field[0].toUpperCase() + field.slice(1));
+      add(item, "pre", JSON.stringify(state[field], null, 2));
+      item.querySelector("summary").onclick = pause;
+    }
+    panel.hidden = !panel.childElementCount;
+  }
+  function code(el, text) {
+    el.replaceChildren();
+    highlight = -1;
+    lines = [];
+    if (!state.lines?.length) {
+      el.textContent = text;
+      return;
+    }
+    lines = text
+      .split("\n")
+      .map((line, i) => add(el, "span", (i ? "\n" : "") + line));
+    update(clock);
+  }
+  function update(time) {
+    clock = time;
+    if (!lines.length) return;
+    const s = steps[at];
+    const fraction = Math.max(
+      0,
+      Math.min(0.999999, (time - s.start) / Math.max(1, s.end - s.start)),
+    );
+    const next = state.lines[Math.floor(fraction * state.lines.length)] - 1;
+    if (highlight === next) return;
+    lines[highlight]?.classList.remove("executing");
+    highlight = next;
+    const line = lines[next];
+    if (line) {
+      line.classList.add("executing");
+      const pre = line.closest("pre");
+      pre.scrollTop +=
+        line.getBoundingClientRect().bottom -
+        pre.getBoundingClientRect().top -
+        pre.clientHeight / 2;
+    }
+  }
+  function packet(make, p, color) {
+    if (!details) return;
+    const label =
+      state.request?.method ||
+      state.response?.status ||
+      state.payload?.operation ||
+      details.firstChild.textContent;
+    const text = make("text", {
+      x: p.x,
+      y: p.y - 12,
+      fill: color,
+      "font-size": 12,
+      "font-weight": "bold",
+      "text-anchor": "middle",
+      stroke: "white",
+      "stroke-width": 3,
+      "paint-order": "stroke",
+    });
+    text.textContent = String(label).slice(0, 18);
+    text.style.cursor = "pointer";
+    text.onclick = () => {
+      pause();
+      details.open = true;
+      details.scrollIntoView({ block: "nearest" });
+    };
+  }
+  return {
+    load,
+    show,
+    code,
+    update,
+    packet,
+    play,
+    pause: stop,
+    get gates() {
+      return gates;
     },
   };
 }

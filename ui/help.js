@@ -19,6 +19,10 @@ const lessons = [
         'Use a short ID with letters, digits, underscores or hyphens. Begin with a letter or underscore. Put the visible label in double quotes, as in box api "Order service". Links use the ID. Write // before a comment.',
       "What gets saved?":
         "This practice area is temporary. Open in editor copies the example into your draft. Undo restores the previous draft. Export the source to keep a file.",
+      "How do I navigate a large diagram?":
+        "Use + for a separate local tab. Open Tools to format, fold blocks, insert snippets or rename nodes. Ctrl+Space suggests commands. Search an ID to highlight it in Preview, or click a node or arrow to jump to its source.",
+      "Can I start with an existing system?":
+        "In the editor, open Import and choose a format. Try an example, then select local files or paste your own text. Generate source checks the diagram with the local renderer. Review the output before opening it in a new tab.",
     },
   ],
   [
@@ -87,6 +91,7 @@ const lessons = [
       "First animation":
         'kermode\nlayout right\nUI -> Auth\n\nwalkthrough "Sign in" {\n  step "Submit" {\n    description "Send the login form."\n    flow UI -> Auth duration 2s\n  }\n  step "Check" {\n    pulse Auth duration 1s\n  }\n  step "Respond" {\n    flow Auth -> UI\n  }\n}',
       Login: "@Login walkthrough",
+      "Order replay": "@Order replay",
       "Mermaid login": "$Login walkthrough",
     },
     {
@@ -94,6 +99,8 @@ const lessons = [
         "Choose Walkthrough → Create walkthrough. Enter a title and explanation, choose an action and node, then click Insert. Add actions in order or use Run together. Save the step. Drag steps to reorder them. Select a step or a timeline bar to seek.",
       "How do I add code or logs?":
         "Edit a step, select + Code or + Logs, paste your text and save. In source, start a line with ```sql or ```log and end the block with ``` on its own line. Put these blocks directly inside the step. The player shows the text without running it. Remove secrets before sharing. Choose HTML to keep long snippets in full.",
+      "How do I simulate a failure?":
+        "Try Order replay. Inspect Request and press Play. Continue past the breakpoint, choose Timeout, then Retry and Recovered. Select + Scene when editing a step to add JSON state. Each choices entry points to an existing scenario. Use + Audio for a short local recording and enable Sound in playback. Export HTML to keep the interactive choices.",
       "Actions and timing":
         "flow A -> B follows an existing connection in either direction. highlight, pulse, show, hide and zoom target one node. Add duration 2s, delay 500ms or color #7044ed. A standalone wait pauses interactive playback until you press play. Use delay 1s for a timed pause.",
       "Mermaid compatibility":

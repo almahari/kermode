@@ -111,7 +111,7 @@ foreach (var catalog in catalogs)
             );
     }
 }
-Check(total == 52, "catalog coverage");
+Check(total == 53, "catalog coverage");
 Console.WriteLine(
     $"Rendered {total} templates to SVG, PNG and JPEG and checked login in all {Renderer.Themes.Length} themes."
 );
@@ -302,6 +302,10 @@ foreach (
         "repeat 101 { pulse A }",
         "flow A -> B color red",
         "parallel wait 2 { pulse B }",
+        "```scene\n{bad}\n```\npulse B",
+        "```scene\n{\"choices\":{\"Next\":\"Unknown\"}}\n```\npulse B",
+        "```scene\n{\"queue\":{\"Q\":123}}\n```\npulse B",
+        "```narration\nhttps://example.org/file.wav\n```\npulse B",
         "```log\nunclosed",
     }
 )

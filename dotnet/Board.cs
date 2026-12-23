@@ -85,6 +85,8 @@ internal sealed class Board
     {
         foreach (var block in step.Snippets)
         {
+            if (block.Language == "narration")
+                continue;
             yield return (
                 block.Language.ToLowerInvariant() switch
                 {

@@ -7,6 +7,10 @@
     <link rel="stylesheet" href="/app.css" />
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/player.css" />
+    <link rel="stylesheet" href="/studio.css" />
+    <script src="/js-yaml.min.js" defer></script>
+    <script src="/importers.js" defer></script>
+    <script src="/studio.js" defer></script>
     <script src="/player.js" defer></script>
     <script src="/author.js" defer></script>
     <script src="/arrows.js" defer></script>
@@ -42,6 +46,9 @@
         hidden
         accept=".kmd,.kermode,.mmd,.mermaid,.txt,.md"
       />
+      <button id="import" title="Import data or source files">
+        <i data-icon="import"></i><span>Import</span>
+      </button>
       <button id="templates" title="Browse templates">
         <i data-icon="grid"></i><span>Templates</span>
       </button>
@@ -95,7 +102,48 @@
             <i data-icon="copy"></i>
           </button>
         </div>
+        <div id="docBar">
+          <div id="docTabs" role="group" aria-label="Open diagrams"></div>
+          <button id="newDoc" title="New diagram">
+            <i data-icon="plus"></i>
+          </button>
+          <span class="spacer"></span>
+          <button id="findTool" title="Find and replace">
+            <i data-icon="find"></i>
+          </button>
+          <div class="drop">
+            <button id="editTools" aria-haspopup="true" title="Editor tools">
+              Tools <i data-icon="down"></i>
+            </button>
+            <div id="commands" class="menu" hidden></div>
+          </div>
+        </div>
+        <form id="finder" hidden>
+          <input
+            id="query"
+            placeholder="Find text or node"
+            aria-label="Find text or node"
+          />
+          <button>Next</button
+          ><button type="button" id="endFind" title="Close find">×</button>
+          <input
+            id="replacement"
+            placeholder="Replace with"
+            aria-label="Replace with"
+          />
+          <button type="button" id="replaceNext">Replace</button
+          ><button type="button" id="replaceAll">All</button>
+        </form>
         <div id="editor">
+          <div id="folded" hidden>
+            <div class="row">
+              <button id="foldAll">Fold all</button>
+              <button id="unfoldAll">Expand all</button>
+              <button id="exitFold">Back to code</button>
+            </div>
+            <div id="outline"></div>
+          </div>
+          <div id="issueLine" hidden></div>
           <div id="line"></div>
           <pre id="nums" aria-hidden="true"></pre>
           <pre id="highlight" aria-hidden="true"></pre>
@@ -108,6 +156,7 @@
             wrap="off"
           ></textarea>
         </div>
+        <button id="diagnostic" hidden></button>
         <section id="settings" hidden>
           <div id="stylePicker" hidden>
             <button id="themeTab" aria-pressed="true">Theme & nodes</button>
@@ -240,6 +289,11 @@
         <section id="player" class="player" hidden></section>
         <div id="canvas">
           <img id="drawing" draggable="false" alt="Diagram preview" hidden />
+          <svg
+            id="hitMap"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-label="Source navigation"
+          ></svg>
           <div class="tools">
             <button id="minus" title="Zoom out">
               <i data-icon="minus"></i>
@@ -273,6 +327,52 @@
       />
       <div id="list"></div>
     </dialog>
+    <div id="completion" hidden></div>
+    <div id="wordHelp" hidden></div>
+    <dialog id="toolDialog">
+      <div class="row">
+        <h2 id="toolTitle"></h2>
+        <button id="dismissTool" title="Close">×</button>
+      </div>
+      <div id="toolBody"></div>
+    </dialog>
+    <dialog id="importDialog">
+      <div class="row">
+        <h2>Import a diagram</h2>
+        <button id="dismissImport" title="Close">×</button>
+      </div>
+      <p>
+        Choose local files or paste text. Review the generated source before
+        opening it in a new tab.
+      </p>
+      <label>Format<select id="importType"></select></label>
+      <p id="formatHint"></p>
+      <div class="row">
+        <input
+          id="importFiles"
+          type="file"
+          multiple
+          aria-label="Source files"
+        /><button id="sampleData">Try example</button>
+      </div>
+      <textarea
+        id="importInput"
+        aria-label="Input data"
+        spellcheck="false"
+        placeholder="Paste input here"
+      ></textarea>
+      <div id="importMessage" role="status"></div>
+      <textarea
+        id="generated"
+        hidden
+        aria-label="Generated diagram"
+        spellcheck="false"
+      ></textarea>
+      <div class="row">
+        <button id="generate" class="primary">Generate source</button
+        ><button id="acceptImport" disabled>Open in new tab →</button>
+      </div>
+    </dialog>
     <dialog id="editStep">
       <form id="stepForm">
         <div class="row">
@@ -296,6 +396,14 @@
         <div class="row">
           <button type="button" id="addCode">+ Code</button>
           <button type="button" id="addLogs">+ Logs</button>
+          <button type="button" id="addScene">+ Scene</button>
+          <button type="button" id="addVoice">+ Audio</button>
+          <input
+            hidden
+            id="recording"
+            type="file"
+            accept="audio/mpeg,audio/mp4,audio/ogg,audio/webm,audio/wav"
+          />
         </div>
         <template id="snippetEditor">
           <fieldset>

@@ -55,7 +55,7 @@ internal static class Export
             );
             return Encoding.UTF8.GetBytes(
                 $$"""
-                <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'"><title>Kermode walkthrough</title><style>{{Assets.Text(
+                <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; media-src data:; style-src 'unsafe-inline'"><title>Kermode walkthrough</title><style>{{Assets.Text(
                     "player.css"
                 )}}body{margin:0}.player{height:100dvh}</style><script type="application/json" id="data">{{data}}</script><main class="player"></main><script>{{Assets.Text(
                     "player.js"
