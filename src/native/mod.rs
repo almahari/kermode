@@ -17,7 +17,7 @@ pub fn matches(source: &str) -> bool {
 }
 
 // Keep the quotes until parsing so a label can never be interpreted as a keyword.
-fn tokens(mut line: &str) -> Result<Vec<&str>> {
+pub(crate) fn tokens(mut line: &str) -> Result<Vec<&str>> {
     let mut words = vec![];
     loop {
         line = line.trim_start();
@@ -55,7 +55,7 @@ fn tokens(mut line: &str) -> Result<Vec<&str>> {
         line = &line[n..];
     }
 }
-fn label(s: &str) -> Result<String> {
+pub(crate) fn label(s: &str) -> Result<String> {
     let text: String = serde_json::from_str(s)
         .map_err(|_| format!("Expected a double-quoted label, found {s}"))?;
     if text.trim().is_empty()
@@ -85,7 +85,7 @@ fn coord(s: &str) -> Result<f64> {
         .filter(|x| x.abs() <= 100000.)
         .ok_or_else(|| format!("Expected coordinate between -100000 and 100000, found '{s}'"))
 }
-fn color(s: &str) -> Result<String> {
+pub(crate) fn color(s: &str) -> Result<String> {
     if s.len() != 7 || !s.starts_with('#') || !s[1..].bytes().all(|c| c.is_ascii_hexdigit()) {
         return Err(format!("Expected #RRGGBB, found '{s}'"));
     }

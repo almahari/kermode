@@ -1,6 +1,12 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
+let player,
+  latest,
+  wantedScenario = 0,
+  wantedStep = 0;
 const icons = {
+  help: "M22 12a10 10 0 11-20 0 10 10 0 1120 0M9 9a3 3 0 116 0c0 2-3 2-3 5m0 3h.01",
+  play: "M5 3L20 12L5 21Z",
   edit: "M14 5l5 5M4 20l5-1L21 7a2 2 0 00-5-5L4 14z",
   folder: "M3 19V5a1 1 0 011-1h6l2 3h8a1 1 0 011 1v2M3 19l3-9h16l-3 10H4z",
   grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
@@ -125,6 +131,8 @@ function isNative() {
   return header?.split(/\s+/)[0] === "kermode";
 }
 function update() {
+  player?.pause();
+  $("author").inert = true;
   const native = isNative();
   const language = native ? "Kermode" : "Mermaid";
   $("syntax").textContent = language;
@@ -172,7 +180,7 @@ function paint() {
   const lines = source.value.split("\n");
   $("nums").textContent = lines.map((_, i) => i + 1).join("\n") + "\n ";
   const pattern = isNative()
-    ? /\/\/.*$|"(?:\\.|[^"\\])*"|\b(?:kermode|flow|sequence|pie|timeline|bar|line|title|layout|grid|up|down|left|right|component|style|place|gap|links|fill|stroke|text|box|node|diamond|database|pill|circle|actor)\b|[-=]>|#[a-fA-F0-9]{6}|\b[A-Z]\b/g
+    ? /\/\/.*$|"(?:\\.|[^"\\])*"|\b(?:walkthrough|step|parallel|branch|wait|duration|description|pulse|highlight|show|hide|zoom|background|repeat|delay|color|kermode|flow|sequence|pie|timeline|bar|line|title|layout|grid|up|down|left|right|component|style|place|gap|links|fill|stroke|text|box|node|diamond|database|pill|circle|actor)\b|[-=]>|#[a-fA-F0-9]{6}|\b[A-Z]\b/g
     : /%%.*$|\b(?:flowchart|graph|sequenceDiagram|stateDiagram|classDiagram|erDiagram|gantt|mindmap|pie|journey|gitGraph|TD|TB|LR|RL|BT|classDef|style|subgraph|end|participant|title|section|class|state|actor)\b|\|[^|]*\||[-.=]+>|\b[A-Z]\b|[()[\]{}]|"[^"]*"/g;
   $("highlight").innerHTML =
     lines
@@ -223,11 +231,19 @@ source.onkeydown = (e) => {
     if (line > source.clientHeight - 32) source.scrollTop += 32;
   }
 };
-async function request(format) {
+async function request(format, text = source.value) {
+  const step = format?.startsWith("step.") ? player?.step : undefined;
+  if (step !== undefined) format = format.split(".")[1];
   const response = await fetch("/render", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ source: source.value, theme, format }),
+    body: JSON.stringify({
+      source: text,
+      theme,
+      format,
+      step,
+      scenario: player?.index,
+    }),
   });
   if (!response.ok) throw Error(await response.text());
   return response;
@@ -256,9 +272,15 @@ async function preview(id) {
     $("status").title = data.warnings.join("\n");
     setValid(true);
     refreshNodes(svg, data.kind, data.placeable);
+    latest = data;
+    $("author").inert = false;
+    mountWalk(data);
     layout();
   } catch (e) {
     if (id !== version) return;
+    player?.pause();
+    $("player").hidden = true;
+    $("canvas").hidden = false;
     setValid(false);
     $("status").textContent = "Check diagram code";
     $("error").textContent = e.message;
@@ -335,13 +357,16 @@ $("expand").onclick = () => {
   const full = document.querySelector("main").classList.toggle("full");
   $("expand").firstChild.innerHTML = icon(full ? "collapse" : "expand");
 };
-function tab(style) {
+function tab(style, walk = false) {
+  $("walk").classList.toggle("active", walk);
+  $("author").hidden = !walk;
   $("settings").hidden = !style;
-  $("editor").hidden = style;
-  $("code").classList.toggle("active", !style);
+  $("editor").hidden = style || walk;
+  $("code").classList.toggle("active", !style && !walk);
   $("style").classList.toggle("active", style);
   if (!style) sync();
 }
+$("walk").onclick = () => tab(false, true);
 $("code").onclick = () => tab(false);
 $("style").onclick = () => tab(true);
 function swatch(key) {
@@ -422,6 +447,7 @@ function apply(reset) {
   const id = $("node").value;
   const changed = (k) => $(k).dataset.old !== $(k).value;
   let lines = source.value.split("\n");
+  const suffix = lines.splice(latest.tours[0]?.first - 1 || lines.length);
   if (isNative()) {
     const remove = (instruction) =>
       lines.filter((l) => {
@@ -439,7 +465,7 @@ function apply(reset) {
       lines = remove("place");
       if (!reset) lines.push(`place ${id} ${$("x").value} ${$("y").value}`);
     }
-    source.value = lines.join("\n");
+    source.value = lines.concat(suffix).join("\n");
     record();
     return;
   }
@@ -464,7 +490,7 @@ function apply(reset) {
         "    %% @place " + id + " " + $("x").value + " " + $("y").value,
       );
   }
-  source.value = lines.join("\n");
+  source.value = lines.concat(suffix).join("\n");
   record();
 }
 $("apply").onclick = () => apply(false);
@@ -502,6 +528,8 @@ $("copy").onclick = async () => {
   }
 };
 function loadSource(name, text) {
+  wantedScenario = 0;
+  wantedStep = 0;
   $("name").value = name;
   source.value = text;
   source.setSelectionRange(0, 0);
@@ -569,13 +597,15 @@ document.querySelectorAll("[data-ext]").forEach(
           .value.trim()
           .replace(/[^\p{L}\p{N} _-]/gu, "") || "diagram";
       try {
+        if (["gif", "mp4", "pdf"].includes(ext))
+          toast("Preparing " + ext.toUpperCase() + "…");
         const blob =
           ext === "mmd" || ext === "kmd"
             ? new Blob([source.value], { type: "text/plain" })
             : await (await request(ext)).blob();
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = name + "." + ext;
+        a.download = name + "." + (ext === "animated" ? "animated.svg" : ext);
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 30000);
       } catch (e) {
@@ -599,4 +629,16 @@ async function start() {
     draft?.source ?? examples.Flowchart,
   );
 }
-start().catch((e) => toast(e.message));
+function importLesson() {
+  const lesson = sessionStorage.getItem("lesson");
+  if (lesson) {
+    sessionStorage.removeItem("lesson");
+    loadSource("Practice diagram", lesson);
+  }
+}
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) importLesson();
+});
+start()
+  .then(importLesson)
+  .catch((e) => toast(e.message));

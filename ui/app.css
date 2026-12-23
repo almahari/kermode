@@ -675,3 +675,260 @@ h3 {
     margin-right: 0;
   }
 }
+.help-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #48495a;
+  text-decoration: none;
+  padding: 8px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+.help-link:hover {
+  background: #f4f1ff;
+  color: var(--purple);
+}
+#left {
+  container-type: inline-size;
+}
+#left .bar {
+  padding-inline: 14px;
+  gap: 2px;
+}
+#left .tab {
+  margin-right: 8px;
+}
+#left .bar button:not(.tab) {
+  padding-inline: 6px;
+}
+@container (max-width:485px) {
+  #left .tab i,
+  #left .divider {
+    display: none;
+  }
+  #left .bar {
+    padding: 0 8px;
+  }
+  #left .tab {
+    font-size: 13px;
+    margin-right: 3px;
+  }
+}
+@container (max-width:405px) {
+  #left #syntax {
+    display: none;
+  }
+}
+@container (max-width:310px) {
+  #left #copy {
+    display: none;
+  }
+  #left .bar button {
+    font-size: 12px;
+    margin-right: 0;
+  }
+}
+@media (max-width: 780px) {
+  .help-link span {
+    display: none;
+  }
+  .help-link {
+    padding: 3px;
+  }
+  header button {
+    padding-inline: 4px;
+  }
+  #name {
+    max-width: 25vw;
+  }
+}
+#tourExports {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 4px;
+}
+#author {
+  padding: 8px 22px 32px;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+#author h3 {
+  margin: 18px 0 14px;
+}
+#author a {
+  color: var(--purple);
+  text-decoration: none;
+}
+#author .row button {
+  font-size: 13px;
+  height: 32px;
+}
+#newTour {
+  color: var(--purple);
+}
+#editTour {
+  flex: 1;
+}
+#author small {
+  color: #73728a;
+}
+.walk-empty {
+  max-width: 320px;
+  text-align: center;
+  margin: 10% auto;
+}
+.walk-empty img {
+  width: 132px;
+  margin-bottom: 16px;
+}
+.walk-empty button {
+  margin: 8px auto;
+}
+.walk-empty a {
+  display: inline-block;
+  margin-top: 15px;
+  font-size: 13px;
+}
+.step-row {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 5px;
+  margin-bottom: 7px;
+  cursor: grab;
+}
+.step-row.current {
+  background: #f4f1ff;
+  border-color: #ab99f6;
+}
+.step-row button {
+  padding: 0 6px;
+  font-size: 13px;
+}
+.step-row .jump {
+  flex: 1;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+  height: auto;
+  min-height: 40px;
+}
+.tracks {
+  position: relative;
+  background: repeating-linear-gradient(
+    to right,
+    #f2f1fa,
+    #f2f1fa calc(10% - 1px),
+    #d7d5e9 calc(10% - 1px),
+    #d7d5e9 10%
+  );
+  border-radius: 6px;
+}
+.tracks button {
+  position: absolute;
+  color: white;
+  text-shadow: 0 1px 3px #16113080;
+  height: 23px;
+  overflow: hidden;
+  font-size: 11px;
+  border-radius: 4px;
+  padding: 0 3px;
+  border-right: 1px solid white;
+}
+#playhead {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: #25164f;
+  z-index: 1;
+  pointer-events: none;
+}
+#editStep {
+  width: min(470px, 96vw);
+  max-height: 94dvh;
+  overflow: auto;
+}
+#stepForm label {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
+  color: #535069;
+  font-size: 13px;
+}
+#stepForm textarea {
+  position: static;
+  overflow: auto;
+  color: #33334d;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 8px;
+  width: 100%;
+  font: 13px/1.6 monospace;
+  resize: vertical;
+}
+#stepForm fieldset {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 12px 12px 0;
+  margin: 15px 0;
+}
+#stepForm legend {
+  font-weight: 600;
+}
+#stepForm .row {
+  gap: 8px;
+}
+#stepForm select {
+  flex: 1;
+  padding: 7px;
+}
+#actionColor {
+  padding: 2px;
+  width: 58px;
+  height: 34px;
+}
+#seconds {
+  width: 86px;
+}
+#insertAction,
+#parallel {
+  color: var(--purple);
+  background: #f3efff;
+}
+#stepError {
+  color: #aa2d4b;
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+
+#saveStep {
+  margin: 16px 0 0 auto;
+}
+#actionNote {
+  width: 100%;
+  margin-bottom: 9px;
+  font-size: 13px;
+}
+#waitCount {
+  max-width: 65px;
+}
+#stepForm .row {
+  flex-wrap: wrap;
+}
+#stepForm select {
+  min-width: 72px;
+}
+@media (max-width: 460px) {
+  #author {
+    padding: 8px;
+  }
+  .step-row button {
+    padding-inline: 4px;
+  }
+  #editStep {
+    padding: 15px;
+  }
+}

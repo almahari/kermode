@@ -162,6 +162,7 @@ pub(super) fn draw(graph: Graph, name: &str) -> Result<Drawing> {
     let mut body = format!(
         r#"<defs><marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0 0L10 5L0 10L2 5Z" fill="{line}"/></marker></defs>"#
     );
+    let mut scene = crate::walk::Scene::default();
     let mut labels = String::new();
     for (i, e) in graph.edges.iter().enumerate() {
         let (key_a, na) = &graph.nodes[e.from];
@@ -183,6 +184,7 @@ pub(super) fn draw(graph: Graph, name: &str) -> Result<Drawing> {
             bounds.add(p.x, p.y, 0., 0.);
             write!(d, "{}{} {}", if j == 0 { "M" } else { "L" }, p.x, p.y).unwrap()
         }
+        scene.edges.push((key_a.clone(), key_b.clone(), d.clone()));
         let dash = if e.dashed {
             r#" stroke-dasharray="6 5""#
         } else {
@@ -257,5 +259,7 @@ pub(super) fn draw(graph: Graph, name: &str) -> Result<Drawing> {
         kind: "flowchart",
         background,
         placeable: true,
+        scene,
+        tours: vec![],
     })
 }

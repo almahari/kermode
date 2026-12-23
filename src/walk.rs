@@ -1,0 +1,621 @@
+//! Compile source blocks to absolute millisecond intervals. Joining a parallel group
+//! advances the caller's clock without cutting off activity in unfinished branches.
+use crate::native::{color, label, tokens};
+use kurbo::{BezPath, Shape};
+use serde::Serialize;
+use std::collections::BTreeMap;
+type Result<T> = std::result::Result<T, String>;
+
+#[derive(Default, Serialize)]
+pub struct Scene {
+    pub nodes: BTreeMap<String, [f64; 4]>,
+    pub edges: Vec<(String, String, String)>,
+}
+impl Scene {
+    // The Mermaid renderer labels routes before the optional Bloom presentation pass.
+    pub fn read_links(&mut self, svg: &str) -> Result<()> {
+        let doc = roxmltree::Document::parse(svg).map_err(|e| e.to_string())?;
+        for n in doc.descendants().filter(|n| n.has_tag_name("g")) {
+            if let Some((a, b)) = n
+                .attribute("data-ast")
+                .and_then(|s| s.strip_prefix("e:"))
+                .and_then(|s| s.split_once('>'))
+                && let Some(d) = n.first_element_child().and_then(|p| p.attribute("d"))
+            {
+                self.edges.push((a.into(), b.into(), d.into()));
+            }
+        }
+        Ok(())
+    }
+    pub fn custom_paths(&mut self, svg: &str) -> Result<()> {
+        let doc = roxmltree::Document::parse(svg).map_err(|e| e.to_string())?;
+        for (edge, p) in self
+            .edges
+            .iter_mut()
+            .zip(doc.descendants().filter(|p| p.has_attribute("marker-end")))
+        {
+            edge.2 = p.attribute("d").unwrap_or_default().into();
+        }
+        Ok(())
+    }
+    pub fn read_nodes(&mut self, svg: &str) -> Result<()> {
+        let doc = roxmltree::Document::parse(svg).map_err(|e| e.to_string())?;
+        for n in doc.descendants().filter(|n| n.has_tag_name("g")) {
+            let Some(id) = n.attribute("data-id") else {
+                continue;
+            };
+            if n.attribute("class")
+                .is_some_and(|s| !s.split_whitespace().any(|v| v == "node"))
+            {
+                continue;
+            }
+            let Some((x, y)) = n
+                .attribute("transform")
+                .and_then(|s| s.strip_prefix("translate("))
+                .and_then(|s| s.strip_suffix(')'))
+                .and_then(|s| s.split_once(','))
+            else {
+                continue;
+            };
+            let Some(shape) = n.first_element_child() else {
+                continue;
+            };
+            let attr = |key: &str| {
+                shape
+                    .attribute(key)
+                    .and_then(|s| s.parse::<f64>().ok())
+                    .unwrap_or(0.)
+            };
+            let (w, h) = match shape.tag_name().name() {
+                "rect" => (attr("width"), attr("height")),
+                "circle" => (2. * attr("r"), 2. * attr("r")),
+                "ellipse" => (2. * attr("rx"), 2. * attr("ry")),
+                "path" => BezPath::from_svg(shape.attribute("d").unwrap_or(""))
+                    .map(|p| {
+                        let r = p.bounding_box();
+                        (r.width(), r.height())
+                    })
+                    .unwrap_or_default(),
+                "polygon" => shape
+                    .attribute("points")
+                    .unwrap_or("")
+                    .split_whitespace()
+                    .filter_map(|s| s.split_once(','))
+                    .fold((0_f64, 0_f64), |(w, h), (x, y)| {
+                        (
+                            w.max(2. * x.parse::<f64>().unwrap_or_default().abs()),
+                            h.max(2. * y.parse::<f64>().unwrap_or_default().abs()),
+                        )
+                    }),
+                _ => (0., 0.),
+            };
+            if let (Ok(x), Ok(y)) = (x.parse::<f64>(), y.parse::<f64>()) {
+                self.nodes.insert(
+                    id.into(),
+                    [
+                        x,
+                        y,
+                        if w > 0. { w } else { 130. },
+                        if h > 0. { h } else { 50. },
+                    ],
+                );
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Serialize, Debug)]
+pub struct Tour {
+    pub name: String,
+    pub first: usize,
+    pub last: usize,
+    pub steps: Vec<Step>,
+    pub events: Vec<Event>,
+    pub duration: u64,
+    pub pauses: Vec<u64>,
+}
+#[derive(Serialize, Debug)]
+pub struct Step {
+    pub first: usize,
+    pub last: usize,
+    pub start: u64,
+    pub end: u64,
+    pub title: String,
+    pub description: String,
+}
+#[derive(Serialize, Debug)]
+pub struct Event {
+    pub action: String,
+    pub from: String,
+    pub to: String,
+    pub start: u64,
+    pub end: u64,
+    pub color: String,
+    pub description: String,
+    pub branch: String,
+    pub edge: Option<usize>,
+    pub reverse: bool,
+}
+pub fn split(source: &str) -> (&str, &str, usize) {
+    let mut offset = 0;
+    for (i, line) in source.split_inclusive('\n').enumerate() {
+        let s = clean(line);
+        if s.starts_with("walkthrough ") && s["walkthrough ".len()..].trim_start().starts_with('"')
+        {
+            return (&source[..offset], &source[offset..], i + 1);
+        }
+        offset += line.len();
+    }
+    (source, "", 0)
+}
+fn clean(s: &str) -> &str {
+    s.trim().strip_prefix("%%").unwrap_or(s.trim()).trim()
+}
+struct Block<'a> {
+    first: usize,
+    last: usize,
+    head: Vec<&'a str>,
+    body: Vec<Block<'a>>,
+}
+fn parse(src: &str, first: usize) -> Result<Vec<Block<'_>>> {
+    let mut stack = vec![Block {
+        first,
+        last: first,
+        head: vec![],
+        body: vec![],
+    }];
+    for (i, line) in src.lines().enumerate() {
+        let n = i + first;
+        let t = tokens(clean(line)).map_err(|e| format!("Line {n}: {e}"))?;
+        let mut head = vec![];
+        for word in t.into_iter().chain([""]) {
+            if !matches!(word, "{" | "}" | "") {
+                head.push(word);
+                continue;
+            }
+            if !head.is_empty() {
+                let block = Block {
+                    first: n,
+                    last: n,
+                    head: std::mem::take(&mut head),
+                    body: vec![],
+                };
+                if word == "{" {
+                    if stack.len() > 24 {
+                        return Err(format!("Line {n}: too many nested blocks"));
+                    }
+                    stack.push(block);
+                } else {
+                    stack.last_mut().unwrap().body.push(block)
+                }
+            } else if word == "{" {
+                return Err(format!("Line {n}: unexpected opening brace"));
+            }
+            if word == "}" {
+                if stack.len() == 1 {
+                    return Err(format!("Line {n}: unexpected closing brace"));
+                }
+                let mut b = stack.pop().unwrap();
+                b.last = n;
+                stack.last_mut().unwrap().body.push(b)
+            }
+        }
+    }
+    let root = stack.pop().unwrap();
+    if !stack.is_empty() {
+        return Err(format!("Line {}: missing closing brace", root.first));
+    }
+    Ok(root.body)
+}
+fn time(s: &str) -> Result<u64> {
+    let (number, factor) = if let Some(v) = s.strip_suffix("ms") {
+        (v, 1.)
+    } else {
+        (
+            s.strip_suffix('s')
+                .ok_or("Use a duration like 2s or 500ms")?,
+            1000.,
+        )
+    };
+    number
+        .parse::<f64>()
+        .ok()
+        .map(|v| v * factor)
+        .filter(|v| (1.0..=3600000.).contains(v))
+        .map(|v| v.round() as u64)
+        .ok_or("Duration must be 1ms to 1h".into())
+}
+#[derive(Clone, Default)]
+struct Settings {
+    duration: u64,
+    color: String,
+    branch: String,
+    description: String,
+    title: String,
+}
+impl Settings {
+    fn set(&mut self, key: &str, s: &str) -> Result<()> {
+        match key {
+            "duration" => self.duration = time(s)?,
+            "color" => self.color = color(s)?,
+            "description" => self.description = label(s)?,
+            "title" => self.title = label(s)?,
+            _ => return Err(format!("Unknown setting '{key}'")),
+        }
+        Ok(())
+    }
+    fn read(&mut self, b: &Block) -> Result<()> {
+        for line in &b.body {
+            if line.property() {
+                let [key, v] = line.head.as_slice() else {
+                    return Err(format!("Line {}: expected one value", line.first));
+                };
+                self.set(key, v)
+                    .map_err(|e| format!("Line {}: {e}", line.first))?;
+            }
+        }
+        Ok(())
+    }
+}
+impl Block<'_> {
+    fn property(&self) -> bool {
+        matches!(self.head[0], "duration" | "title" | "description" | "color")
+    }
+    fn actions(&self) -> impl Iterator<Item = &Self> {
+        self.body.iter().filter(|b| !b.property())
+    }
+}
+struct Compiler<'a> {
+    scene: &'a Scene,
+    tour: Tour,
+    work: usize,
+}
+impl Compiler<'_> {
+    fn sequence(&mut self, b: &Block, mut t: u64, s: &Settings) -> Result<u64> {
+        if b.actions().next().is_none() {
+            return Err(format!("Line {}: add an action inside the block", b.first));
+        }
+        for child in b.actions() {
+            t = self.action(child, t, s).map_err(|e| {
+                if e.starts_with("Line ") {
+                    e
+                } else {
+                    format!("Line {}: {e}", child.first)
+                }
+            })?;
+        }
+        Ok(t)
+    }
+    fn action(&mut self, b: &Block, t: u64, parent: &Settings) -> Result<u64> {
+        self.work += 1;
+        if self.work > 2048 {
+            return Err("Walkthrough exceeds 2048 expanded actions".into());
+        }
+        let mut s = parent.clone();
+        s.read(b)?;
+        let h = b.head.as_slice();
+        match h {
+            ["parallel"] | ["parallel", "wait", _] => {
+                let mut finishes = vec![];
+                for (i, child) in b.actions().enumerate() {
+                    let mut branch = s.clone();
+                    if !child.body.iter().any(|p| p.head[0] == "color") && s.color.is_empty() {
+                        branch.color =
+                            ["#7044ed", "#008f7a", "#df6b19", "#ce3671", "#3173db"][i % 5].into()
+                    }
+                    finishes.push(
+                        self.action(child, t, &branch)
+                            .map_err(|e| format!("Line {}: {e}", child.first))?,
+                    );
+                }
+                if finishes.is_empty() {
+                    return Err("Add a parallel action".into());
+                }
+                finishes.sort_unstable();
+                let rank = match h.get(2).copied().unwrap_or("all") {
+                    "all" => finishes.len(),
+                    "any" => 1,
+                    "none" => return Ok(t),
+                    n => n
+                        .parse()
+                        .map_err(|_| "Use wait all, any, none or a branch count")?,
+                };
+                return finishes
+                    .get(rank.wrapping_sub(1))
+                    .copied()
+                    .ok_or("Invalid number of branches to wait for".into());
+            }
+            ["branch", name] => {
+                s.branch = label(name)?;
+                return self.sequence(b, t, &s);
+            }
+            ["background"] => {
+                self.sequence(b, t, &s)?;
+                return Ok(t);
+            }
+            ["repeat" | "loop", n] => {
+                let count = n
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|n| (1..=100).contains(n))
+                    .ok_or("Use repeat 1–100")?;
+                let mut cursor = t;
+                for _ in 0..count {
+                    cursor = self.sequence(b, cursor, &s)?
+                }
+                return Ok(cursor);
+            }
+            ["delay", d] | ["wait", d] => return Ok(t + time(d)?),
+            ["wait"] => {
+                self.tour.pauses.push(t);
+                return Ok(t);
+            }
+            _ => {}
+        }
+        if b.actions().next().is_some() {
+            return Err("Only settings belong inside an action".into());
+        }
+        let (action, from, to, mut tail) = match h {
+            ["flow", a, "->", z, rest @ ..] => ("flow", *a, *z, rest),
+            [
+                op @ ("highlight" | "pulse" | "show" | "hide" | "zoom"),
+                a,
+                rest @ ..,
+            ] => (*op, *a, "", rest),
+            _ => return Err(format!("Unknown or incomplete action '{}'", h.join(" "))),
+        };
+        let mut start = t;
+        while let [key, v, rest @ ..] = tail {
+            if *key == "delay" {
+                start += time(v)?
+            } else {
+                s.set(key, v)?
+            }
+            tail = rest;
+        }
+        if !tail.is_empty() {
+            return Err("Missing action setting value".into());
+        }
+        for id in [from, to] {
+            if !id.is_empty() && !self.scene.nodes.contains_key(id) {
+                return Err(format!("Unknown node '{id}'"));
+            }
+        }
+        let find = |a: &str, z: &str| {
+            self.scene
+                .edges
+                .iter()
+                .position(|(x, y, _)| a == x && z == y)
+        };
+        let mut edge = find(from, to);
+        let mut reverse = false;
+        if action == "flow" && edge.is_none() {
+            edge = find(to, from);
+            reverse = true;
+            if edge.is_none() {
+                return Err(format!("No connection between {from} and {to}"));
+            }
+        }
+        let end = start + s.duration;
+        self.tour.events.push(Event {
+            start,
+            end,
+            from: from.into(),
+            to: to.into(),
+            action: action.into(),
+            edge,
+            reverse,
+            branch: s.branch,
+            description: s.description,
+            color: if s.color.is_empty() {
+                "#7445ee".into()
+            } else {
+                s.color
+            },
+        });
+        Ok(end)
+    }
+}
+pub fn compile(tail: &str, first: usize, scene: &Scene) -> Result<Vec<Tour>> {
+    let mut tours = vec![];
+    for b in parse(tail, first)? {
+        let ["walkthrough", name] = b.head.as_slice() else {
+            return Err(format!(
+                "Line {}: expected walkthrough \"Name\" {{",
+                b.first
+            ));
+        };
+        let name = label(name)?;
+        if tours.iter().any(|t: &Tour| t.name == name) {
+            return Err(format!("Duplicate walkthrough '{name}'"));
+        }
+        let tour = Tour {
+            name,
+            first: b.first,
+            last: b.last,
+            steps: vec![],
+            events: vec![],
+            pauses: vec![],
+            duration: 0,
+        };
+        let mut c = Compiler {
+            tour,
+            scene,
+            work: 0,
+        };
+        let mut t = 0;
+        for step in &b.body {
+            if !matches!(step.head.as_slice(), ["step"] | ["step", _]) {
+                return Err(format!("Line {}: expected a step block", step.first));
+            }
+            let mut s = Settings {
+                duration: 2000,
+                ..Default::default()
+            };
+            if let Some(title) = step.head.get(1) {
+                if title.starts_with('"') {
+                    s.title = label(title)?
+                } else if title.parse::<usize>().is_err() {
+                    return Err(format!(
+                        "Line {}: use a step number or quoted title",
+                        step.first
+                    ));
+                }
+            }
+            s.read(step)?;
+            let description = std::mem::take(&mut s.description);
+            let title = std::mem::take(&mut s.title);
+            let start = t;
+            t = c.sequence(step, t, &s)?;
+            c.tour.steps.push(Step {
+                first: step.first,
+                last: step.last,
+                start,
+                end: t,
+                title: if title.is_empty() {
+                    format!("Step {}", c.tour.steps.len() + 1)
+                } else {
+                    title
+                },
+                description,
+            });
+        }
+        if c.tour.steps.is_empty() {
+            return Err(format!("Line {}: add at least one step", b.first));
+        }
+        c.tour.duration = c
+            .tour
+            .events
+            .iter()
+            .map(|e| e.end)
+            .max()
+            .unwrap_or(0)
+            .max(t);
+        if c.tour.duration == 0 || c.tour.duration > 86400000 {
+            return Err("Walkthrough duration must be between 1ms and 24h".into());
+        }
+        c.tour.steps.last_mut().unwrap().end = c.tour.duration;
+        c.tour.events.sort_by_key(|e| e.start);
+        c.tour.pauses.sort_unstable();
+        c.tour.pauses.dedup();
+        tours.push(c.tour);
+    }
+    Ok(tours)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Drawing, draw};
+    fn script(body: &str) -> std::result::Result<Drawing, String> {
+        draw(
+            &format!("kermode\nA -> B -> C\nwalkthrough \"Run\" {{\n{body}\n}}"),
+            "bloom",
+        )
+    }
+    #[test]
+    fn join_times_and_outstanding_branches() {
+        for (wait, expected) in [("all", 3000), ("any", 500), ("none", 0), ("2", 2000)] {
+            let d = script(&format!(
+                r#"step 1 {{
+  parallel wait {wait} {{
+    branch "Database" {{
+      flow A -> B duration 1s
+      flow B -> A duration 2s
+    }}
+    pulse C duration 500ms
+    highlight B
+  }}
+}}
+step "Next" {{ flow B -> C duration 1s }}"#
+            ))
+            .unwrap();
+            let tour = &d.tours[0];
+            assert_eq!(tour.steps[1].start, expected);
+            assert_eq!(tour.duration, (expected + 1000).max(3000));
+            assert_eq!(tour.events.len(), 5);
+            assert!(
+                tour.events
+                    .iter()
+                    .any(|e| e.reverse && e.start == 1000 && e.end == 3000)
+            );
+        }
+    }
+    #[test]
+    fn nested_sequence_pauses_repeat_and_background() {
+        let d = script(
+            r#"step "Work" {
+  duration 500ms
+  background {
+    delay 1s
+    pulse C duration 5s
+  }
+  repeat 2 {
+    parallel {
+      flow A -> B
+      flow B -> C delay 250ms
+    }
+  }
+  wait
+  zoom C
+}"#,
+        )
+        .unwrap();
+        let tour = &d.tours[0];
+        assert_eq!(tour.pauses, [1500]);
+        assert_eq!(tour.events.len(), 6);
+        assert_eq!(tour.duration, 6000);
+    }
+    #[test]
+    fn errors_have_context() {
+        for bad in [
+            "pulse D",
+            "flow A -> C",
+            "delay -4s",
+            "repeat 101 { pulse A }",
+            "flow A -> B color red",
+            "parallel wait 2 { pulse B }",
+        ] {
+            let err = script(&format!("step 1 {{\n{bad}\n}}")).err().unwrap();
+            assert!(err.contains("Line 5"), "{err}");
+        }
+        assert!(script("step 1 {").is_err());
+    }
+    #[test]
+    fn login_works_in_both_languages() {
+        for catalog in [crate::NATIVE_EXAMPLES, crate::EXAMPLES] {
+            let data: serde_json::Value = serde_json::from_str(catalog).unwrap();
+            for theme in crate::themes() {
+                let d = draw(data["Login walkthrough"].as_str().unwrap(), theme).unwrap();
+                assert_eq!(d.tours.len(), 2);
+                assert_eq!(d.tours[0].duration, 12000);
+                assert_eq!(d.tours[0].steps[3].start, 7000);
+                assert_eq!(d.tours[1].name, "Invalid password");
+                assert_eq!(d.scene.edges.len(), 4);
+            }
+        }
+    }
+    #[test]
+    fn passive_html_data_and_rendered_exports() {
+        let mut d = script(
+            r#"step "Test </script><script>alert(1)" {
+   flow A -> B duration 100ms
+   zoom B duration 100ms
+}"#,
+        )
+        .unwrap();
+        let html = String::from_utf8(d.export("html", 1., 0, None).unwrap()).unwrap();
+        assert!(!html.contains("</script><script>alert"));
+        let svg = String::from_utf8(d.export("animated", 1., 0, None).unwrap()).unwrap();
+        roxmltree::Document::parse(&svg).unwrap();
+        assert!(svg.contains("<animateMotion"));
+        assert!(
+            d.export("png", 1., 0, Some(0))
+                .unwrap()
+                .starts_with(b"\x89PNG")
+        );
+        assert!(d.export("gif", 1., 0, None).unwrap().starts_with(b"GIF"));
+        assert!(d.export("pdf", 1., 0, None).unwrap().starts_with(b"%PDF"));
+        assert!(d.export("png", 1., 0, Some(1)).is_err());
+    }
+}

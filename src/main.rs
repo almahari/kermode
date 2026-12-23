@@ -1,6 +1,8 @@
+mod export;
 mod flow;
 mod native;
 mod server;
+mod walk;
 
 use clap::{Parser, Subcommand};
 use naiad::{ImageFormat, Options, RasterOptions};
@@ -37,7 +39,16 @@ enum Action {
     Render {
         #[arg(default_value = "-")]
         input: PathBuf,
-        /// Destination (.svg, .png, .jpg, .jpeg). Defaults to SVG on stdout
+        /// Walkthrough name for a single-scenario export
+        #[arg(long)]
+        scenario: Option<String>,
+        /// One-based walkthrough step for a static image
+        #[arg(long)]
+        step: Option<usize>,
+        /// Embed animation in SVG
+        #[arg(long)]
+        animated: bool,
+        /// Destination (svg, png, jpg, html, gif, mp4 or pdf). Defaults to SVG on stdout
         #[arg(short, long)]
         output: Option<PathBuf>,
         #[arg(long, default_value = "bloom")]
@@ -69,6 +80,8 @@ struct Drawing {
     kind: &'static str,
     background: Option<&'static str>,
     placeable: bool,
+    scene: walk::Scene,
+    tours: Vec<walk::Tour>,
 }
 
 fn draw(source: &str, theme: &str) -> Result<Drawing, String> {
@@ -76,11 +89,22 @@ fn draw(source: &str, theme: &str) -> Result<Drawing, String> {
         return Err(format!("Unknown theme '{theme}'. Try kermode themes."));
     }
     let source = source.trim_start_matches('\u{feff}');
-    if native::matches(source) {
-        native::draw(source, theme)
+    let (diagram, tail, first) = walk::split(source);
+    let mut d = if native::matches(diagram) {
+        native::draw(diagram, theme)?
     } else {
-        mermaid(source, theme)
+        mermaid(diagram, theme)?
+    };
+    if d.kind == "flowchart" {
+        d.scene.read_nodes(&d.svg)?;
     }
+    if !tail.is_empty() {
+        if d.kind != "flowchart" {
+            return Err("Walkthroughs need a Kermode flow or Mermaid flowchart.".into());
+        }
+        d.tours = walk::compile(tail, first, &d.scene)?;
+    }
+    Ok(d)
 }
 
 fn mermaid(source: &str, theme: &str) -> Result<Drawing, String> {
@@ -98,6 +122,10 @@ fn mermaid(source: &str, theme: &str) -> Result<Drawing, String> {
     let rendered =
         naiad::render_flat_svg_with_warnings(source, &options).map_err(|e| e.to_string())?;
     let mut svg = rendered.svg;
+    let mut scene = walk::Scene::default();
+    if kind == "flowchart" {
+        scene.read_links(&svg)?;
+    }
     let placements = flow::placements(source)?;
     let custom = (kind == "flowchart")
         .then(|| flow::layout(&svg, source, &placements, bloom))
@@ -105,6 +133,7 @@ fn mermaid(source: &str, theme: &str) -> Result<Drawing, String> {
     let placeable = custom.is_some();
     if let Some(custom) = custom {
         if bloom || !placements.is_empty() {
+            scene.custom_paths(&custom)?;
             svg = custom;
         }
     } else if !placements.is_empty() {
@@ -132,6 +161,8 @@ fn mermaid(source: &str, theme: &str) -> Result<Drawing, String> {
         kind,
         background,
         placeable,
+        scene,
+        tours: vec![],
         warnings: rendered.warnings.into_iter().map(|w| w.message).collect(),
     })
 }
@@ -198,6 +229,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             output,
             theme,
             scale,
+            scenario,
+            step,
+            animated,
         } => {
             let mut source = String::new();
             if input.as_os_str() == "-" {
@@ -212,7 +246,27 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 })
                 .to_lowercase();
             let mut drawing = draw(source.trim_start_matches('\u{feff}'), &theme)?;
-            let bytes = drawing.encode(&ext, scale)?;
+            let index = if let Some(name) = scenario {
+                drawing
+                    .tours
+                    .iter()
+                    .position(|t| t.name == name)
+                    .ok_or("Unknown walkthrough")?
+            } else {
+                0
+            };
+            let step = step
+                .map(|n| n.checked_sub(1).ok_or("Step numbering starts at 1"))
+                .transpose()?;
+            let ext = if animated {
+                if ext != "svg" || step.is_some() {
+                    return Err("--animated needs SVG without --step".into());
+                }
+                "animated"
+            } else {
+                &ext
+            };
+            let bytes = drawing.export(ext, scale, index, step)?;
             for w in drawing.warnings {
                 eprintln!("Warning: {w}")
             }

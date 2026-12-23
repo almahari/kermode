@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Kermode · Field guide</title>
+    <link rel="stylesheet" href="/player.css" />
+    <link rel="stylesheet" href="/help.css" />
+    <link rel="icon" href="data:," />
+    <script defer src="/player.js"></script>
+    <script defer src="/help.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a href="/" class="brand"
+          ><svg viewBox="0 0 36 36" width="33" aria-hidden="true">
+            <path fill="#7345ee" d="M2 7 13 2v28L2 35z" />
+            <path fill="#9d80ff" d="M13 16 24 3h11L19 22z" />
+            <path fill="#6033d4" d="m13 16 6-7 16 23H22L13 20z" /></svg
+          >Kermode</a
+        >
+        <span>Field guide</span><a class="back" href="/">← Back to editor</a>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero">
+        <div>
+          <small>THE KERMODE FIELD GUIDE</small>
+          <h1>Draw your first diagram.</h1>
+          <p>
+            Type a few lines, connect the dots and play the story behind them.
+            Try each example right here.
+          </p>
+        </div>
+        <div class="art">
+          <i></i><i></i><i></i><img src="/bear.png" alt="Kermode bear waving" />
+        </div>
+      </section>
+      <div class="course">
+        <aside>
+          <h3>Lessons</h3>
+          <nav></nav>
+          <div class="progress">
+            <progress max="7" value="0"></progress><span></span>
+          </div>
+        </aside>
+        <article>
+          <small id="count"></small>
+          <h2></h2>
+          <p id="intro"></p>
+          <div id="examples"></div>
+          <section class="demo">
+            <div class="source">
+              <div class="bar">
+                <b id="language"></b><button id="reset">Reset</button>
+              </div>
+              <textarea
+                aria-label="Practice code"
+                spellcheck="false"
+                wrap="off"
+              ></textarea>
+            </div>
+            <div class="output">
+              <div class="bar">
+                <b>Preview</b><button id="try">Open in editor ↗</button>
+              </div>
+              <div id="still"><img alt="Example diagram" /></div>
+              <div hidden id="live" class="player"></div>
+              <div id="issue" role="alert" hidden></div>
+            </div>
+          </section>
+          <section class="note">
+            <div class="bear" aria-hidden="true"></div>
+            <div>
+              <b>Try it yourself</b>
+              <p></p>
+            </div>
+          </section>
+          <div id="details"></div>
+          <footer>
+            <button id="prev">← Previous</button
+            ><button id="finish">Complete &amp; continue →</button>
+          </footer>
+        </article>
+      </div>
+    </main>
+  </body>
+</html>

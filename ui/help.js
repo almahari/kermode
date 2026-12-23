@@ -1,0 +1,262 @@
+"use strict";
+const $ = (q) => document.querySelector(q);
+const lessons = [
+  [
+    "start",
+    "Connect nodes",
+    "Connect your first nodes",
+    "Type kermode on the first line. An arrow connects two names and creates the boxes for you. Edit the code below to see it change.",
+    "Add -> Deliver after Ship, then change right to down.",
+    {
+      "First flow": "kermode\nlayout right\n\nPlan -> Build -> Ship",
+      Decision:
+        'kermode flow\ndiamond review "Ready?"\nreview -> Ship "Yes"\nreview -> Revise "No"',
+      "Return path":
+        'kermode\nlayout right\nApp -> API "Request"\nAPI => App "Reply"',
+    },
+    {
+      "How do I name a node?":
+        'Use a short ID with letters, digits, underscores or hyphens. Begin with a letter or underscore. Put the visible label in double quotes, as in box api "Order service". Links use the ID. Write // before a comment.',
+      "What gets saved?":
+        "This practice area is temporary. Open in editor copies the example into your draft. Undo restores the previous draft. Export the source to keep a file.",
+    },
+  ],
+  [
+    "shapes",
+    "Shapes & colors",
+    "Give each node a role",
+    "Use a pill for a start or finish, a diamond for a question and a database for records. Components let you reuse a shape and its colors.",
+    "Change the component’s fill to #fff3d8. Both tasks update together.",
+    {
+      Components:
+        'kermode\ncomponent task box fill #dff8ee\npill start "New order"\ntask pack "Pack"\ntask ship "Ship"\nstart -> pack -> ship',
+      Colors:
+        'kermode\nlayout right\nlinks #7050ee\ncircle ui "App"\ndatabase db "Orders"\nui -> db\nstyle db fill #fff3d8 stroke #dd9525 text #783d00',
+    },
+    {
+      "Style shortcuts":
+        "Use fill, stroke and text with six-digit hex colors. The Style tab can write these settings for you. The theme menu changes the diagram palette.",
+    },
+  ],
+  [
+    "layout",
+    "Layouts",
+    "Move the pieces",
+    "Choose a direction, arrange a grid or set the center of each node with place. Coordinates increase to the right and down.",
+    "Move Publish by editing its Y coordinate. Leave space for the arrow.",
+    { Placement: "@Placement", Grid: "@Grid", Automatic: "@Quick start" },
+    {
+      "Layout options":
+        "layout down, up, left or right chooses a direction. layout grid 3 makes three columns. gap 80 changes spacing. A place instruction overrides the position of one node. Manually positioned arrows travel directly between nodes.",
+    },
+  ],
+  [
+    "charts",
+    "Charts & Mermaid",
+    "Choose a diagram language",
+    "Kermode supports flows, sequence diagrams, pie, bar, line and timeline charts. Use Mermaid for more diagram families. The editor detects the header.",
+    "Change a chart value, or try a Mermaid mind map and add a child using indentation.",
+    {
+      Bar: "@Bar",
+      Pie: "@Pie",
+      Line: "@Line",
+      Timeline: "@Timeline",
+      Sequence: "@Sequence",
+      "Mermaid mind map": "$Mindmap",
+      "Mermaid class": "$Class",
+    },
+    {
+      "Which file do I need?":
+        "Use .kmd for Kermode or .mmd for Mermaid. The first meaningful line selects the parser. Templates offers both languages. Open the source without Markdown fences.",
+    },
+  ],
+  [
+    "walkthrough",
+    "Walkthroughs",
+    "Explain one step at a time",
+    "Start with a flowchart. Each walkthrough is a named scenario. Each step has a title, an explanation and actions that play in order. Press play below.",
+    "Change 2s to 4s. Then select the login example and compare successful and failed sign-ins.",
+    {
+      "First animation":
+        'kermode\nlayout right\nUI -> Auth\n\nwalkthrough "Sign in" {\n  step "Submit" {\n    description "Send the login form."\n    flow UI -> Auth duration 2s\n  }\n  step "Check" {\n    pulse Auth duration 1s\n  }\n  step "Respond" {\n    flow Auth -> UI\n  }\n}',
+      Login: "@Login walkthrough",
+      "Mermaid login": "$Login walkthrough",
+    },
+    {
+      "How do I use the visual editor?":
+        "Choose Walkthrough → Create walkthrough. Enter a title and explanation, choose an action and node, then click Insert. Add actions in order or use Run together. Save the step. Drag steps to reorder them. Select a step or a timeline bar to seek.",
+      "Actions and timing":
+        "flow A -> B follows an existing connection in either direction. highlight, pulse, show, hide and zoom target one node. Add duration 2s, delay 500ms or color #7044ed. A standalone wait pauses interactive playback until you press play. Use delay 1s for a timed pause.",
+      "Mermaid compatibility":
+        "Use a Mermaid flowchart and prefix every walkthrough line with %% so other Mermaid tools treat it as a comment. Kermode flows can use the blocks directly. Keep diagram code before the walkthroughs.",
+    },
+  ],
+  [
+    "parallel",
+    "Parallel flows",
+    "Run multiple paths at once",
+    "A parallel group starts its children together. A branch groups several actions in sequence. The wait rule controls when the next action starts.",
+    "Switch wait all to wait any. Watch the reply start while the longer branch is still running.",
+    {
+      "Two branches":
+        'kermode\nlayout right\nUI -> Auth\nAuth -> Session\nAuth -> Audit\n\nwalkthrough "Sign in" {\n  step "Prepare" {\n    parallel wait all {\n      branch "Session" {\n        flow Auth -> Session\n        flow Session -> Auth\n      }\n      branch "Log" {\n        flow Auth -> Audit duration 1s\n      }\n    }\n  }\n  step "Reply" {\n    flow Auth -> UI duration 3s\n  }\n}',
+      Retries:
+        'kermode\nlayout right\nApp -> Service\nwalkthrough "Retry" {\n  step "Try twice" {\n    repeat 2 {\n      flow App -> Service\n      delay 500ms\n    }\n  }\n  step "Done" {\n    highlight Service\n  }\n}',
+    },
+    {
+      "Wait rules":
+        "wait all waits for every branch. wait any continues after the first finishes. wait 2 waits for two. wait none continues immediately. Unfinished branches remain active. The timeline includes trailing work.",
+      "Loops and background tasks":
+        "Use repeat 3 { … } for three passes and background { … } for a sequence that does not hold up the next action. Put each action on its own line. Use another scenario for an alternate outcome.",
+    },
+  ],
+  [
+    "share",
+    "Export & share",
+    "Give someone a walkthrough",
+    "Use Export → HTML for an offline file with scenarios, explanations and playback controls. Choose a scenario before exporting a movie or a PDF.",
+    "Open the example in the editor and export an interactive HTML file. Open that file in your browser to play it offline.",
+    { Login: "@Login walkthrough" },
+    {
+      "Which format should I choose?":
+        "Animated SVG plays the selected sequence automatically. GIF loops. MP4 needs a local FFmpeg with libx264. PDF makes a page per step. Current step PNG and JPG capture the step midpoint. Standard SVG, PNG and JPG keep the static diagram. Source export preserves the code.",
+      "Can I use the terminal?":
+        'kermode example --syntax kermode "Login walkthrough"\nkermode render login.kmd -o demo.html\nkermode render login.kmd --animated -o demo.svg\nkermode render login.kmd --step 2 -o lookup.png',
+    },
+  ],
+];
+let index = 0,
+  original = "",
+  player,
+  id = 0,
+  timer,
+  examples,
+  mermaid;
+let completed = new Set();
+try {
+  completed = new Set(JSON.parse(localStorage.getItem("lessons") || "[]"));
+} catch {}
+async function render(version) {
+  try {
+    const response = await fetch("/render", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source: $("textarea").value, theme: "bloom" }),
+    });
+    if (!response.ok) throw Error(await response.text());
+    const data = await response.json();
+    if (version !== id) return;
+    const motion = data.tours.length > 0;
+    $("#issue").hidden = true;
+    $("#live").hidden = !motion;
+    $("#still").hidden = motion;
+    $(".demo").classList.toggle("motion", motion);
+    player?.pause();
+    if (motion) player = createPlayer($("#live"), data);
+    else
+      $("#still img").src =
+        "data:image/svg+xml;charset=utf-8," + encodeURIComponent(data.svg);
+  } catch (e) {
+    if (version === id) {
+      $("#issue").textContent = e.message;
+      $("#issue").hidden = false;
+    }
+  }
+}
+function update() {
+  const v = ++id;
+  clearTimeout(timer);
+  $("#language").textContent = $("textarea")
+    .value.trimStart()
+    .startsWith("kermode")
+    ? "Kermode"
+    : "Mermaid";
+  timer = setTimeout(() => render(v), 130);
+}
+function choose() {
+  index = Math.max(
+    0,
+    lessons.findIndex((l) => l[0] === location.hash.slice(1)),
+  );
+  const [, , heading, intro, tip, items, details] = lessons[index];
+  $("nav").replaceChildren();
+  lessons.forEach(([key, title], i) => {
+    const link = document.createElement("a");
+    link.href = "#" + key;
+    link.setAttribute("aria-current", index === i);
+    const n = document.createElement("span");
+    n.textContent = completed.has(key) ? "✓" : i + 1;
+    link.classList.toggle("done", completed.has(key));
+    link.append(n, title);
+    $("nav").append(link);
+  });
+  $("progress").value = completed.size;
+  $(".progress span").textContent = completed.size + " of 7 complete";
+  $("#count").textContent = "LESSON 0" + (index + 1);
+  $("h2").textContent = heading;
+  $("#intro").textContent = intro;
+  $(".note p").textContent = tip;
+  $("#examples").replaceChildren();
+  for (const [name, code] of Object.entries(items)) {
+    const button = document.createElement("button");
+    button.textContent = name;
+    button.onclick = () => {
+      $("#examples .selected")?.classList.remove("selected");
+      button.classList.add("selected");
+      original = code.startsWith("@")
+        ? examples[code.slice(1)]
+        : code.startsWith("$")
+          ? mermaid[code.slice(1)]
+          : code;
+      $("#reset").click();
+    };
+    $("#examples").append(button);
+  }
+  $("#examples button").click();
+  $("#details").replaceChildren();
+  for (const [key, text] of Object.entries(details)) {
+    const section = document.createElement("details"),
+      title = document.createElement("summary"),
+      p = document.createElement("p");
+    title.textContent = key;
+    p.textContent = text;
+    section.append(title, p);
+    $("#details").append(section);
+  }
+  $("#prev").hidden = !index;
+  $("#finish").textContent =
+    index === lessons.length - 1
+      ? "Finish & open editor →"
+      : "Complete & continue →";
+  if (index) $(".course").scrollIntoView({ block: "start" });
+  else window.scrollTo(0, 0);
+  const active = $("nav [aria-current=true]");
+  $("nav").scrollLeft = active.offsetLeft - $("nav").offsetLeft;
+}
+$("textarea").oninput = update;
+$("#reset").onclick = () => {
+  $("textarea").value = original;
+  update();
+};
+$("#try").onclick = () => {
+  sessionStorage.setItem("lesson", $("textarea").value);
+  location.href = "/";
+};
+$("#prev").onclick = () => (location.hash = lessons[index - 1][0]);
+$("#finish").onclick = () => {
+  completed.add(lessons[index][0]);
+  try {
+    localStorage.setItem("lessons", JSON.stringify([...completed]));
+  } catch {}
+  if (index === lessons.length - 1) location.href = "/";
+  else location.hash = lessons[index + 1][0];
+};
+Promise.all(
+  ["/examples/kermode", "/examples"].map((url) =>
+    fetch(url).then((r) => r.json()),
+  ),
+).then((data) => {
+  [examples, mermaid] = data;
+  window.onhashchange = choose;
+  choose();
+});

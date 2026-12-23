@@ -1,0 +1,156 @@
+.player {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+  background: #f9faff;
+  color: #272435;
+  font:
+    14px -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Arial,
+    sans-serif;
+}
+.player .stage {
+  flex: 1;
+  position: relative;
+  background: radial-gradient(#d9dce9 0.85px, transparent 1px) 0 0/20px 20px;
+  min-height: 80px;
+}
+.player .stage svg {
+  width: 94%;
+  height: 92%;
+  position: absolute;
+  inset: 4% 3%;
+  overflow: visible;
+}
+.walk-panel {
+  background: white;
+  border-top: 1px solid #e2e0ef;
+  padding: 14px clamp(12px, 3vw, 34px);
+  max-height: 55%;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.walk-header,
+.walk-controls,
+.lanes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.walk-header {
+  justify-content: space-between;
+}
+.walk-count {
+  color: #6a40db;
+  font-weight: 650;
+  font-size: 12px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+.player select,
+.player button {
+  font: inherit;
+  border: 1px solid #e3e2eb;
+  background: white;
+  color: #423d59;
+  padding: 5px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.player select {
+  font-size: 13px;
+  max-width: 62%;
+}
+.player .walk-copy {
+  min-height: 85px;
+  padding-top: 6px;
+}
+.walk-copy strong {
+  font-size: 17px;
+}
+.walk-copy p {
+  color: #615e75;
+  line-height: 1.45;
+  margin: 4px 0;
+}
+.lanes {
+  flex-wrap: wrap;
+}
+.lanes span {
+  border-left: 3px solid;
+  border-radius: 3px;
+  background: #f6f5fc;
+  padding: 4px 7px;
+  font-size: 12px;
+}
+.walk-panel input {
+  display: block;
+  accent-color: #7042ec;
+  width: 100%;
+  margin: 9px 0 6px;
+  padding: 0;
+  cursor: pointer;
+}
+.walk-controls button {
+  height: 32px;
+  width: 32px;
+  font-size: 16px;
+  border: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.walk-controls button:hover,
+.walk-controls button[aria-pressed="true"] {
+  background: #eeeaff;
+  color: #5a32de;
+}
+.walk-controls .play,
+.walk-controls .play:hover {
+  background: #6942e8;
+  color: white;
+  border-radius: 50%;
+}
+.walk-controls output {
+  font-variant-numeric: tabular-nums;
+  color: #6c6980;
+  font-size: 12px;
+  margin-right: auto;
+}
+.walk-controls button:disabled {
+  opacity: 0.35;
+}
+@media (max-width: 780px), (max-height: 670px) {
+  .walk-panel {
+    padding: 6px 10px;
+  }
+  .player .walk-copy {
+    min-height: 0;
+  }
+  .walk-copy strong {
+    font-size: 14px;
+  }
+  .walk-copy p {
+    font-size: 12px;
+  }
+  .walk-controls {
+    gap: 3px;
+  }
+  .walk-controls button {
+    width: 27px;
+    height: 27px;
+  }
+  .walk-controls select {
+    padding: 4px;
+  }
+  .walk-header select {
+    padding: 3px;
+  }
+  .walk-panel input {
+    margin: 6px 0;
+  }
+}

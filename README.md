@@ -1,6 +1,6 @@
 # Kermode
 
-Write Kermode or Mermaid in a live two-pane editor or generate SVG, PNG and JPEG from a terminal. One Rust binary embeds the editor and runs the same rendering pipeline for both workflows. The editor uses your browser on loopback. Rendering runs locally and the CLI needs no browser or Node installation.
+Write Kermode or Mermaid in a live two-pane editor or generate static diagrams and animated walkthroughs from a terminal. One Rust binary embeds the editor and runs the same rendering pipeline for both workflows. The editor uses your browser on loopback. Rendering runs locally and the CLI needs no browser or Node installation.
 
 ## Start
 
@@ -135,9 +135,88 @@ pie
   "Pending" : 30
 ```
 
+## Walkthroughs
+
+Open **Help** for the interactive field guide or choose **Templates → Login walkthrough** in either language. The editor’s Walkthrough tab creates a scenario, adds and edits steps and lets you drag steps or move them with arrows. Choose an action, pick its targets, set seconds and color, then select **Insert**. **Run together** wraps the action code in a parallel block. Save the step to update the source. Put each block on separate lines for visual editing.
+
+The preview highlights the current path and displays explanations. Click a step or timeline bar to jump. Play, pause, restart, go back or forward a step, scrub, choose a speed or loop. The scenario selector switches between outcomes without duplicating the diagram.
+
+Append walkthroughs to a **Kermode flow**. In a **Mermaid flowchart**, put `%% ` before every walkthrough line to preserve compatibility with other Mermaid readers. Other chart families retain their static export options.
+
+```text
+kermode flow
+layout right
+ui -> auth
+auth -> db
+auth -> audit
+
+walkthrough "Sign in" {
+  step "Submit credentials" {
+    description "The form sends a sign-in request."
+    flow ui -> auth duration 2s
+  }
+  step "Check the account" {
+    description "Check the record and log the attempt concurrently."
+    parallel wait all {
+      branch "Account" {
+        flow auth -> db duration 1s
+        flow db -> auth duration 1s
+        pulse auth duration 2s
+      }
+      branch "Audit" {
+        flow auth -> audit {
+          color #14805a
+          duration 3s
+          description "Record the attempt."
+        }
+      }
+    }
+  }
+  step "Respond" {
+    flow auth -> ui
+  }
+}
+```
+
+| Construct | Behavior |
+| --- | --- |
+| `step "Title" {` | Actions run sequentially. A numbered step can use a separate `title "…"` line. |
+| `flow A -> B` | Traverse the first matching connection. A reverse flow can reuse the same path. |
+| `highlight A`, `pulse A`, `zoom A` | Focus on one node for the action duration. |
+| `hide A`, `show A` | Change visibility until another visibility action overrides it. |
+| `duration 2s`, `color #7445ee` | Set action defaults in a step or branch, or override an individual action. Default duration is two seconds per action. |
+| `description "…"` | Explain a step or active branch. |
+| `delay 500ms` | Insert a delay or append it to an action to offset its start. |
+| `wait` | Pause interactive playback at this point until Play. Timed exports continue. |
+| `parallel wait all {` | Start children simultaneously and join after all finish. This is also the default for `parallel {`. |
+| `parallel wait any {`, `parallel wait 2 {`, `parallel wait none {` | Continue after the first, second or zero completions. Remaining actions keep running. |
+| `branch "Name" {` | Run nested actions in order as one branch. |
+| `background {` | Start a sequence and continue immediately. |
+| `repeat 3 {` or `loop 3 {` | Repeat the sequence a fixed number of times, up to 100. |
+
+Use closing braces to end blocks. Nested groups share the timeline. Give each scenario a distinct name to show conditional outcomes such as success and failure. The viewer chooses a scenario. The player does not execute application logic. Diagrams use exact node IDs. Each scenario supports 2,048 expanded actions and up to 24 hours.
+
+### Share a walkthrough
+
+```sh
+kermode example --syntax kermode "Login walkthrough" > login.kmd
+kermode render login.kmd -o login.html
+kermode render login.kmd --animated -o login.svg
+kermode render login.kmd --scenario "Invalid password" -o failure.gif
+kermode render login.kmd -o login.mp4
+kermode render login.kmd -o steps.pdf
+kermode render login.kmd --step 4 -o session.png
+```
+
+- HTML is self-contained and interactive, including all scenarios, explanations, timing and pauses. It works offline in a modern browser.
+- Animated SVG uses SMIL. Open it in an SVG animation-capable viewer. Plain SVG stays static by default.
+- GIF loops. MP4 uses a local FFmpeg with libx264. Set `KERMODE_FFMPEG` to the executable, place `kermode-ffmpeg` (with .exe on Windows) beside the Kermode binary or install ffmpeg on PATH. Both movie formats sample at 10 fps with a three-minute limit and an 880-pixel maximum side.
+- PDF provides one illustrated page per step. Use `--step N` for a one-based midpoint snapshot in SVG, PNG or JPEG. The editor exports snapshots of the selected step.
+- Single-scenario exports default to the first scenario. Select another by name with `--scenario`. Timed formats use the authored schedule at normal speed. Control playback speed and switch scenarios in HTML.
+
 ## Coverage and tests
 
-Kermode uses [Naiad 0.2.1](https://crates.io/crates/naiad/0.2.1) with all diagram features and [naiad-raster](https://crates.io/crates/naiad-raster). The [nine Kermode templates](ui/kermode.json) exercise the new syntax. The [40 runnable Mermaid examples](ui/examples.json) cover the [Mermaid 13.0.0 catalog](https://mermaid.js.org/intro/) including both C4 notations, four railroad syntaxes, JSON, YAML, ZenUML and Info. Coverage is by diagram family. Browser-specific interactions, custom plugin loading and identical output for every Mermaid input are outside the compatibility tests.
+Kermode uses [Naiad 0.2.1](https://crates.io/crates/naiad/0.2.1) with all diagram features and [naiad-raster](https://crates.io/crates/naiad-raster). The [ten Kermode templates](ui/kermode.json) exercise the new syntax. The [41 runnable Mermaid examples](ui/examples.json) cover the [Mermaid 13.0.0 catalog](https://mermaid.js.org/intro/) including both C4 notations, four railroad syntaxes, JSON, YAML, ZenUML and Info. Coverage is by diagram family. Browser-specific interactions, custom plugin loading and identical output for every Mermaid input are outside the compatibility tests.
 
 `cargo test --locked` checks all enabled detectors against the examples, parses each SVG, exercises both raster formats and tests theme changes with placement. Run `cargo clippy --all-targets -- -D warnings` for linting. The [CI workflow](.github/workflows/check.yml) tests and builds release artifacts on all three operating systems.
 
@@ -147,6 +226,7 @@ For optional browser checks, start the server, then in a second terminal run
 npm install --no-save --package-lock=false playwright
 npx playwright install chromium firefox webkit
 node tests/editor.cjs
+node tests/walkthrough.cjs
 ```
 
 ## AI skill

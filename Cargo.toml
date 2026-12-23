@@ -12,3 +12,8 @@ tiny_http = "0.12"
 webbrowser = "1"
 clap = {version="4", features=["derive"]}
 roxmltree = "0.21"
+serde = { version = "1.0.230", features = ["derive"] }
+kurbo = "0.13.2"
+gif = "0.14"
+png = "0.18"
+pdf-writer = "0.14"

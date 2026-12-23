@@ -6,6 +6,9 @@
     <title>Kermode • Diagram editor</title>
     <link rel="stylesheet" href="/app.css" />
     <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/player.css" />
+    <script src="/player.js" defer></script>
+    <script src="/author.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
@@ -26,6 +29,9 @@
           value="Order fulfillment" /><i data-icon="edit"></i
       ></label>
       <span class="spacer"></span>
+      <a class="help-link" href="/help" title="Learn Kermode"
+        ><i data-icon="help"></i><span>Help</span></a
+      >
       <button id="open" title="Open diagram">
         <i data-icon="folder"></i><span>Open</span>
       </button>
@@ -43,6 +49,15 @@
           <i data-icon="download"></i>Export<i data-icon="down"></i>
         </button>
         <section id="exports" hidden class="menu">
+          <div id="tourExports" hidden>
+            <button data-ext="html">HTML <small>Interactive</small></button>
+            <button data-ext="animated">SVG <small>Animated</small></button>
+            <button data-ext="gif">GIF <small>Loop</small></button>
+            <button data-ext="mp4">MP4 <small>Video</small></button>
+            <button data-ext="pdf">PDF <small>All steps</small></button>
+            <button data-ext="step.png">PNG <small>Current step</small></button>
+            <button data-ext="step.jpg">JPG <small>Current step</small></button>
+          </div>
           <button data-ext="svg">SVG <small>Vector</small></button>
           <button data-ext="png">PNG <small>Image · 2×</small></button>
           <button data-ext="jpg">JPG <small>Image · 2×</small></button>
@@ -60,6 +75,9 @@
           </button>
           <button class="tab" id="style">
             <i data-icon="sliders"></i>Style
+          </button>
+          <button class="tab" id="walk">
+            <i data-icon="play"></i>Walkthrough
           </button>
           <span class="spacer"></span>
           <button
@@ -122,6 +140,7 @@
             Use Mermaid configuration in the code for custom colors and layout.
           </p>
         </section>
+        <section id="author" hidden></section>
         <footer>
           <i data-icon="check"></i><span id="status">Rendering…</span
           ><span class="spacer"></span><span id="cursor"></span>
@@ -151,6 +170,7 @@
             <i data-icon="expand"></i>
           </button>
         </div>
+        <section id="player" class="player" hidden></section>
         <div id="canvas">
           <img id="drawing" draggable="false" alt="Diagram preview" hidden />
           <div class="tools">
@@ -185,6 +205,92 @@
         aria-label="Search templates"
       />
       <div id="list"></div>
+    </dialog>
+    <dialog id="editStep">
+      <form id="stepForm">
+        <div class="row">
+          <h2>Walkthrough step</h2>
+          <button type="button" id="cancelStep" title="Close">
+            <i data-icon="close"></i>
+          </button>
+        </div>
+        <label id="scenarioLabel"
+          >Scenario name<input id="scenarioName" maxlength="80"
+        /></label>
+        <label
+          >Step title<input id="stepTitle" required maxlength="120"
+        /></label>
+        <label
+          >Explanation<input
+            id="stepText"
+            placeholder="What is happening and why?"
+        /></label>
+        <fieldset>
+          <legend>Add an action</legend>
+          <input
+            id="actionNote"
+            aria-label="Action explanation"
+            placeholder="Optional explanation for this action"
+          />
+          <div class="row">
+            <select aria-label="Action" id="action">
+              <option>flow</option>
+              <option>highlight</option>
+              <option>pulse</option>
+              <option>show</option>
+              <option>hide</option>
+              <option>zoom</option>
+              <option>delay</option>
+              <option>wait</option>
+            </select>
+            <select aria-label="From node" id="from"></select>
+            <select aria-label="To node" id="to"></select>
+          </div>
+          <div class="row">
+            <label
+              >Seconds<input
+                type="number"
+                id="seconds"
+                value="2"
+                min="0.01"
+                step="0.01"
+                max="3600"
+            /></label>
+            <label
+              >Color<input type="color" id="actionColor" value="#7445ee"
+            /></label>
+            <button type="button" id="insertAction">+ Insert</button>
+          </div>
+        </fieldset>
+        <label
+          >Action code<textarea
+            id="actions"
+            required
+            spellcheck="false"
+            rows="5"
+          ></textarea>
+        </label>
+        <div class="row">
+          <button type="button" id="parallel">Run together</button>
+          <select id="join" aria-label="Parallel wait rule">
+            <option value="all">Wait for all</option>
+            <option value="any">Wait for any</option>
+            <option value="none">Don't wait</option>
+            <option value="count">Wait for N</option>
+          </select>
+          <input
+            type="number"
+            aria-label="Wait count"
+            id="waitCount"
+            min="1"
+            max="2048"
+            value="2"
+            hidden
+          />
+        </div>
+        <button class="primary" id="saveStep">Save step</button>
+        <p id="stepError" role="alert"></p>
+      </form>
     </dialog>
     <div id="toast" role="status" hidden></div>
   </body>

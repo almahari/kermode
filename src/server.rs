@@ -10,8 +10,19 @@ pub fn start(port: u16, no_open: bool) -> Result<(), String> {
     if !no_open && let Err(e) = webbrowser::open(&url) {
         eprintln!("{e}")
     }
+    // Keep the editor responsive during CPU-intensive movie exports.
+    std::thread::scope(|scope| {
+        for _ in 0..3 {
+            scope.spawn(|| serve(&server, &host));
+        }
+        serve(&server, &host);
+    });
+    Ok(())
+}
+
+fn serve(server: &Server, host: &str) {
     for mut request in server.incoming_requests() {
-        let (status, mime, bytes) = match handle(&mut request, &host) {
+        let (status, mime, bytes) = match handle(&mut request, host) {
             Ok((mime, bytes)) => (200, mime, bytes),
             Err(e) => (400, "text/plain; charset=utf-8", e.into_bytes()),
         };
@@ -22,7 +33,6 @@ pub fn start(port: u16, no_open: bool) -> Result<(), String> {
             .with_header("Content-Security-Policy: default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'".parse::<Header>().unwrap());
         let _ = request.respond(response);
     }
-    Ok(())
 }
 
 fn handle(req: &mut Request, host: &str) -> Result<(&'static str, Vec<u8>), String> {
@@ -36,6 +46,31 @@ fn handle(req: &mut Request, host: &str) -> Result<(&'static str, Vec<u8>), Stri
         return Err("Use the local Kermode URL".into());
     }
     match (req.method(), req.url()) {
+        (&Method::Get, "/help") => Ok((
+            "text/html; charset=utf-8",
+            include_bytes!("../ui/help.html").to_vec(),
+        )),
+        (&Method::Get, "/help.js") => Ok((
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/help.js").to_vec(),
+        )),
+        (&Method::Get, "/help.css") => Ok(("text/css", include_bytes!("../ui/help.css").to_vec())),
+        (&Method::Get, "/bear.png") => Ok((
+            "image/png",
+            include_bytes!("../assets/kermode-bear.png").to_vec(),
+        )),
+        (&Method::Get, "/guides.png") => {
+            Ok(("image/png", include_bytes!("../assets/guides.png").to_vec()))
+        }
+        (&Method::Get, "/player.js") => Ok((
+            "text/javascript; charset=utf-8",
+            export::PLAYER.as_bytes().to_vec(),
+        )),
+        (&Method::Get, "/player.css") => Ok(("text/css", export::STYLES.as_bytes().to_vec())),
+        (&Method::Get, "/author.js") => Ok((
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/author.js").to_vec(),
+        )),
         (&Method::Get, "/") => Ok((
             "text/html; charset=utf-8",
             include_bytes!("../ui/index.html").to_vec(),
@@ -65,15 +100,27 @@ fn handle(req: &mut Request, host: &str) -> Result<(&'static str, Vec<u8>), Stri
             )?;
             let ext = v["format"].as_str().unwrap_or("");
             if ext.is_empty() {
-                Ok(("application/json",json!({"svg":drawing.svg,"kind":drawing.kind,"placeable":drawing.placeable,"background":drawing.background,"warnings":drawing.warnings}).to_string().into_bytes()))
+                Ok(("application/json", drawing.data().to_string().into_bytes()))
             } else {
                 let mime = match ext {
-                    "svg" => "image/svg+xml",
+                    "svg" | "animated" => "image/svg+xml",
+                    "html" => "text/html",
+                    "pdf" => "application/pdf",
+                    "gif" => "image/gif",
+                    "mp4" => "video/mp4",
                     "png" => "image/png",
                     "jpg" => "image/jpeg",
                     _ => return Err("Invalid format".into()),
                 };
-                Ok((mime, drawing.encode(ext, 2.)?))
+                Ok((
+                    mime,
+                    drawing.export(
+                        ext,
+                        2.,
+                        v["scenario"].as_u64().unwrap_or(0) as usize,
+                        v["step"].as_u64().map(|s| s as usize),
+                    )?,
+                ))
             }
         }
         _ => Err("Unknown request".into()),

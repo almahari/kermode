@@ -1,6 +1,6 @@
 ---
 name: kermode-diagrams
-description: Create, revise, validate and export Kermode and Mermaid diagrams with the headless Kermode Rust CLI. Use for diagram-as-code, Kermode .kmd and Mermaid .mmd files, Kermode themes and SVG, PNG or JPEG diagram requests without opening the editor.
+description: Create, revise, validate and export Kermode and Mermaid diagrams with the headless Kermode Rust CLI. Use for diagram-as-code, Kermode .kmd and Mermaid .mmd files, Kermode themes, animated flow walkthroughs, parallel branches, interactive HTML, SVG, PDF, GIF, MP4, PNG or JPEG diagram requests without opening the editor.
 ---
 
 Use `kermode render` explicitly. Running bare `kermode` or `kermode serve` opens an editor. If the binary is missing and the Kermode checkout is available, substitute `cargo run --locked --manifest-path /path/to/kermode/Cargo.toml --` for `kermode`.
@@ -38,3 +38,42 @@ flowchart LR
 ```
 
 Placement supports simple boxes, pills and diamonds with plain arrows. For complex diagrams use native direction, ordering, groups or block columns. Use the CLI's diagnostics to resolve unsupported combinations. Raster exports skip external images. Verify the result if using image nodes or non-Latin text.
+
+## Guided walkthroughs
+
+Use `kermode example --syntax kermode "Login walkthrough"` or `kermode example "Login walkthrough"` to inspect working examples. Use Kermode flows or Mermaid flowcharts. Append named walkthroughs after diagram code. In .mmd files prefix **every** walkthrough line with `%% `. Reuse exact node IDs. Reverse flows can reuse an existing edge.
+
+```text
+kermode
+UI -> Auth
+Auth -> DB
+Auth -> Audit
+
+walkthrough "Login" {
+  step "Submit" {
+    description "The interface sends a login request."
+    flow UI -> Auth duration 2s
+  }
+  step "Check and record" {
+    parallel wait all {
+      branch "Account" {
+        flow Auth -> DB
+        flow DB -> Auth
+        pulse Auth duration 1s
+      }
+      branch "Log" {
+        flow Auth -> Audit duration 2s color #008f7a
+      }
+    }
+  }
+  step "Reply" {
+    flow Auth -> UI
+  }
+}
+```
+
+Use a short title and explanation for each step. Keep actions on separate lines. Durations apply per action and default to 2s. Use highlight, pulse, show, hide or zoom with a node ID. Use delay 500ms for timed gaps or wait for an interactive pause. Nested branch blocks are sequential. Parallel groups start their children together. Use wait all, wait any, wait none or wait N inside the parallel header. Outstanding branches keep running after an early join. Use background { … } for independent work, repeat 3 { … } for retries and separate walkthroughs for alternative outcomes.
+
+- Prefer `kermode render login.kmd -o login.html` for offline interactive playback of all scenarios.
+- Use `--animated -o demo.svg` for SMIL. Ordinary .svg is static. Use .gif, .mp4 or .pdf for a looping movie, video or step-by-step pages. Movies are limited to three minutes. MP4 requires local FFmpeg with libx264.
+- Select a scenario with `--scenario "Login"` and inspect representative snapshots using `--step 2 -o step.png`. Steps start at 1. Verify simultaneous activity during parallel steps and confirm that each response follows its intended return path.
