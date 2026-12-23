@@ -878,6 +878,28 @@ h3 {
 #stepForm legend {
   font-weight: 600;
 }
+#stepSnippets fieldset {
+  min-width: 0;
+  background: #f8f7fc;
+  padding-top: 6px;
+}
+#stepSnippets input {
+  min-width: 0;
+  flex: 1;
+}
+#stepSnippets button {
+  margin-left: auto;
+}
+#stepSnippets + .row {
+  justify-content: flex-start;
+}
+#stepSnippets textarea {
+  background: white;
+  margin: 8px 0;
+}
+#stepSnippets textarea:focus {
+  outline: 2px solid var(--purple);
+}
 #stepForm .row {
   gap: 8px;
 }
@@ -894,6 +916,8 @@ h3 {
   width: 86px;
 }
 #insertAction,
+#addLogs,
+#addCode,
 #parallel {
   color: var(--purple);
   background: #f3efff;

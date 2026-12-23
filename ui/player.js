@@ -4,7 +4,7 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
   root.innerHTML = `<div class="stage"></div>
     <div class="walk-panel">
       <div class="walk-header"><span class="walk-count"></span><select aria-label="Scenario"></select></div>
-      <div class="walk-copy" aria-live="polite"><strong></strong><p></p><div class="lanes"></div></div>
+      <div class="walk-copy" aria-live="polite"><strong></strong><p></p><div class="lanes"></div><div class="snippets" hidden></div></div>
       <input aria-label="Playback position" type="range" min="0" step="1" value="0">
       <div class="walk-controls">
         <button title="Restart">↺</button><button title="Previous step">❮</button>
@@ -73,6 +73,50 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
     then,
     step = -1,
     last = "";
+  function showSnippets(snippets) {
+    const panel = get(".snippets");
+    panel.replaceChildren();
+    panel.hidden = !snippets.length;
+    get(".walk-copy").scrollTop = 0;
+    if (panel.hidden) return;
+    const bar = document.createElement("div");
+    const pre = document.createElement("pre");
+    const code = document.createElement("code");
+    const copy = document.createElement("button");
+    pre.tabIndex = 0;
+    pre.append(code);
+    pre.onpointerdown = pause;
+    panel.append(bar, pre);
+    const buttons = snippets.map(({ language }, i) => {
+      const button = document.createElement("button");
+      const label = /^logs?$/i.test(language) ? "Logs" : language || "Code";
+      button.textContent = (snippets.length > 1 ? i + 1 + " · " : "") + label;
+      button.onclick = () => {
+        pause();
+        select(i);
+      };
+      bar.append(button);
+      return button;
+    });
+    function select(i) {
+      buttons.forEach((b, j) => b.setAttribute("aria-pressed", i === j));
+      code.textContent = snippets[i].text;
+      pre.scrollTop = pre.scrollLeft = 0;
+      copy.textContent = "Copy";
+    }
+    copy.onclick = async () => {
+      pause();
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        copy.textContent = "Copied";
+      } catch {
+        window.getSelection().selectAllChildren(code);
+        copy.textContent = "Selected";
+      }
+    };
+    bar.append(copy);
+    select(0);
+  }
   function display(t, force = -1, hold = false) {
     time = Math.max(0, Math.min(t, tour.duration));
     range.value = time;
@@ -92,6 +136,7 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
       .map((e) => e.start + "-" + e.end + "-" + e.from)
       .join(",");
     if (step !== idx || signature !== last) {
+      if (step !== idx) showSnippets(tour.steps[idx].snippets);
       step = idx;
       last = signature;
       const s = tour.steps[idx];

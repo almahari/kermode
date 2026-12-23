@@ -75,7 +75,7 @@ const lessons = [
     "Walkthroughs",
     "Explain one step at a time",
     "Start with a flowchart. Each walkthrough is a named scenario. Each step has a title, an explanation and actions that play in order. Press play below.",
-    "Change 2s to 4s. Then select the login example and compare successful and failed sign-ins.",
+    "Choose Login and advance to step 2. Switch between the SQL query and Logs to see what the service did and how long it took.",
     {
       "First animation":
         'kermode\nlayout right\nUI -> Auth\n\nwalkthrough "Sign in" {\n  step "Submit" {\n    description "Send the login form."\n    flow UI -> Auth duration 2s\n  }\n  step "Check" {\n    pulse Auth duration 1s\n  }\n  step "Respond" {\n    flow Auth -> UI\n  }\n}',
@@ -85,6 +85,8 @@ const lessons = [
     {
       "How do I use the visual editor?":
         "Choose Walkthrough → Create walkthrough. Enter a title and explanation, choose an action and node, then click Insert. Add actions in order or use Run together. Save the step. Drag steps to reorder them. Select a step or a timeline bar to seek.",
+      "How do I add code or logs?":
+        "Edit a step, select + Code or + Logs, paste your text and save. In source, start a line with ```sql or ```log and end the block with ``` on its own line. Put these blocks directly inside the step. The player shows the text without running it. Remove secrets before sharing. Choose HTML to keep long snippets in full.",
       "Actions and timing":
         "flow A -> B follows an existing connection in either direction. highlight, pulse, show, hide and zoom target one node. Add duration 2s, delay 500ms or color #7044ed. A standalone wait pauses interactive playback until you press play. Use delay 1s for a timed pause.",
       "Mermaid compatibility":

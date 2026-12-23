@@ -225,6 +225,30 @@
             id="stepText"
             placeholder="What is happening and why?"
         /></label>
+        <div id="stepSnippets"></div>
+        <div class="row">
+          <button type="button" id="addCode">+ Code</button>
+          <button type="button" id="addLogs">+ Logs</button>
+        </div>
+        <template id="snippetEditor">
+          <fieldset>
+            <legend></legend>
+            <div class="row">
+              <input
+                aria-label="Code language"
+                placeholder="Language (optional)"
+                maxlength="32"
+              />
+              <button type="button">Remove</button>
+            </div>
+            <textarea
+              rows="4"
+              required
+              spellcheck="false"
+              wrap="off"
+            ></textarea>
+          </fieldset>
+        </template>
         <fieldset>
           <legend>Add an action</legend>
           <input

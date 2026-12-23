@@ -72,6 +72,72 @@
 .walk-copy strong {
   font-size: 17px;
 }
+.walk-panel:has(.snippets:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: 65%;
+}
+.player .walk-copy:has(.snippets:not([hidden])) {
+  min-height: 0;
+  overflow: auto;
+}
+.snippets {
+  margin-top: 8px;
+  border-radius: 9px;
+  background: #202038;
+  color: #edf0ff;
+  overflow: hidden;
+}
+.snippets > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 5px 8px;
+  background: #30304c;
+}
+.player .snippets button {
+  height: auto;
+  flex: none;
+  background: transparent;
+  color: #d2d2ec;
+  font:
+    600 12px/1.3 system-ui,
+    sans-serif;
+  white-space: nowrap;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 5px;
+}
+.player .snippets button:last-child {
+  margin-left: auto;
+  color: #b5f3e2;
+}
+.player .snippets button:hover,
+.player .snippets button[aria-pressed="true"] {
+  color: white;
+  background: #575185;
+}
+.player .snippets pre {
+  position: static;
+  margin: 0;
+  padding: 9px 13px;
+  max-height: 18vh;
+  overflow: auto;
+  white-space: pre;
+  tab-size: 4;
+  font:
+    13px/1.55 Menlo,
+    Consolas,
+    monospace;
+}
+.player .snippets code {
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  background: none;
+}
 .walk-copy p {
   color: #615e75;
   line-height: 1.45;

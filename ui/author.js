@@ -173,6 +173,40 @@ function replaceLines(first, last, added, index, step) {
   lines.splice(first - 1, last - first + 1, ...added);
   changeSource(lines, index, step);
 }
+function addSnippet(language, text = "") {
+  const field = $("snippetEditor").content.firstElementChild.cloneNode(true);
+  const logs = /^logs?$/i.test(language);
+  const kind = logs ? "Logs" : "Code";
+  field.querySelector("legend").textContent = kind;
+  const input = field.querySelector("input");
+  input.hidden = logs;
+  input.value = language;
+  const area = field.querySelector("textarea");
+  area.value = text;
+  area.setAttribute("aria-label", kind);
+  area.placeholder = logs
+    ? "Paste log lines with sensitive data removed"
+    : "Paste code here";
+  field.querySelector("button").onclick = () => field.remove();
+  $("stepSnippets").append(field);
+  return area;
+}
+function writeSnippets(block) {
+  for (const field of $("stepSnippets").children) {
+    const lines = field.querySelector("textarea").value.split("\n");
+    const language = field.querySelector("input").value.trim();
+    // Use a longer delimiter when the snippet itself contains a fence.
+    let fence = "```";
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (/^`+$/.test(trimmed) && trimmed.length >= fence.length)
+        fence = trimmed + "`";
+    }
+    block.push("    " + fence + language);
+    for (const line of lines) block.push("    " + line);
+    block.push("    " + fence);
+  }
+}
 function editStep(tour, i) {
   player?.pause();
   const s = i === null ? null : tour.steps[i];
@@ -187,10 +221,17 @@ function editStep(tour, i) {
     tour?.name || "Scenario " + (latest.tours.length + 1);
   $("stepTitle").value = s?.title || "";
   $("stepText").value = s?.description || "";
+  $("stepSnippets").replaceChildren();
+  $("addCode").onclick = () => addSnippet("").focus();
+  $("addLogs").onclick = () => addSnippet("log").focus();
   const actionCode = [];
   if (s) {
+    for (const snippet of s.snippets)
+      addSnippet(snippet.language, snippet.text);
     let depth = 0;
-    for (const line of lines.slice(s.first, s.last - 1)) {
+    for (let n = s.first + 1; n < s.last; n++) {
+      if (s.snippets.some((b) => n >= b.first && n <= b.last)) continue;
+      const line = lines[n - 1];
       const raw = line.replace(/^\s*%% ?/, "").replace(/^    /, "");
       if (!depth && /^(title|description)\s/.test(raw.trim())) continue;
       actionCode.push(raw);
@@ -278,6 +319,7 @@ function editStep(tour, i) {
     const block = ["  step " + JSON.stringify($("stepTitle").value) + " {"];
     if ($("stepText").value)
       block.push("    description " + JSON.stringify($("stepText").value));
+    writeSnippets(block);
     block.push(
       ...$("actions")
         .value.split("\n")
@@ -291,11 +333,10 @@ function editStep(tour, i) {
       );
       block.push("}");
     }
-    const next = [...lines];
-    next.splice(
-      s ? s.first - 1 : tour ? tour.last - 1 : lines.length,
-      s ? s.last - s.first + 1 : 0,
-      ...block.map((l) => prefix + l),
+    const start = s ? s.first - 1 : tour ? tour.last - 1 : lines.length;
+    const next = lines.slice(0, start).concat(
+      block.map((l) => prefix + l),
+      lines.slice(s?.last ?? start),
     );
     try {
       await request(undefined, next.join("\n"));

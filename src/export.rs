@@ -84,6 +84,64 @@ fn xml(s: &str) -> String {
         .replace('>', "&gt;")
         .replace('"', "&quot;")
 }
+// Fixed-size frames share a footer. Bound its height even for very long logs.
+fn snippet_caption(caption: &mut String, step: &Step, width: usize, dy: &mut usize) {
+    if step.snippets.is_empty() {
+        return;
+    }
+    const ROWS: usize = 18;
+    let cols = (width - 64) / 12;
+    let mut rows = Vec::new();
+    'blocks: for block in &step.snippets {
+        let label = match block.language.to_ascii_lowercase().as_str() {
+            "log" | "logs" => "Logs",
+            "" => "Code",
+            _ => &block.language,
+        };
+        rows.push((label.to_owned(), true));
+        for line in block.text.split('\n') {
+            let mut chars = line
+                .chars()
+                .flat_map(|c| {
+                    if c == '\t' {
+                        std::iter::repeat_n(' ', 4)
+                    } else {
+                        std::iter::repeat_n(c, 1)
+                    }
+                })
+                .peekable();
+            loop {
+                rows.push((chars.by_ref().take(cols).collect(), false));
+                if rows.len() > ROWS {
+                    rows.truncate(ROWS - 1);
+                    if rows.last().is_some_and(|(_, header)| *header) {
+                        rows.pop();
+                    }
+                    rows.push(("… Full text in the HTML export".into(), true));
+                    break 'blocks;
+                }
+                if chars.peek().is_none() {
+                    break;
+                }
+            }
+        }
+    }
+    write!(
+        caption,
+        r##"<rect x="18" y="{}" width="{}" height="{}" rx="8" fill="#202038"/>"##,
+        *dy - 5,
+        width - 36,
+        rows.len() * 17 + 16
+    )
+    .unwrap();
+    *dy += 16;
+    for (line, header) in rows {
+        let color = if header { "#b5f3e2" } else { "#edf0ff" };
+        write!(caption, r#"<text x="32" y="{dy}" font-family="monospace" font-size="12" xml:space="preserve" fill="{color}">{}</text>"#,xml(&line)).unwrap();
+        *dy += 17;
+    }
+    *dy += 9;
+}
 fn at_path(path: &str, p: f64) -> (f64, f64) {
     let Ok(curve) = BezPath::from_svg(path) else {
         return (0., 0.);
@@ -120,7 +178,7 @@ struct Board<'a> {
     w: f64,
     h: f64,
     base: &'a str,
-    captions: Vec<String>,
+    captions: Vec<(String, usize)>,
     footer: f64,
 }
 impl<'a> Board<'a> {
@@ -190,8 +248,9 @@ impl<'a> Board<'a> {
                     dy += 20;
                 }
             }
+            snippet_caption(&mut caption, s, w as usize, &mut dy);
             footer = footer.max(dy as f64);
-            captions.push(caption);
+            captions.push((caption, dy));
         }
         let base = d
             .svg
@@ -214,7 +273,9 @@ impl<'a> Board<'a> {
     }
     fn svg(&self, now: Option<u64>, forced: Option<usize>) -> String {
         let Self { x, y, w, h, .. } = *self;
-        let height = h + self.footer + 24.;
+        // Snapshots and PDF pages can fit their content. Animation needs a stable frame.
+        let footer = forced.map_or(self.footer, |i| self.captions[i].1 as f64);
+        let height = h + footer + 24.;
         let bg = self.d.background.unwrap_or("#ffffff");
         let mut svg = format!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{height}" viewBox="0 0 {w} {height}" font-family="Arial,sans-serif"><rect width="{w}" height="{height}" fill="{bg}"/><g transform="translate({},{})">"#,
@@ -334,17 +395,18 @@ impl<'a> Board<'a> {
             }
             svg.push_str(&timed(&marks, e.start, end, now))
         }
-        write!(svg,r##"</g></g><g transform="translate(0,{})"><rect width="{w}" height="{}" fill="#f4f2ff"/>"##,h+24.,self.footer).unwrap();
+        write!(svg,r##"</g></g><g transform="translate(0,{})"><rect width="{w}" height="{footer}" fill="#f4f2ff"/>"##,h+24.).unwrap();
         for (i, s) in self.t.steps.iter().enumerate() {
+            let caption = &self.captions[i].0;
             if let Some(idx) = forced {
                 if i == idx {
-                    svg.push_str(&self.captions[i])
+                    svg.push_str(caption)
                 }
             } else {
                 if now.is_none() && i + 1 == self.t.steps.len() {
-                    write!(svg,r#"<g visibility="hidden"><set attributeName="visibility" to="visible" begin="{}ms" fill="freeze"/>{}</g>"#,s.start,self.captions[i]).unwrap();
+                    write!(svg,r#"<g visibility="hidden"><set attributeName="visibility" to="visible" begin="{}ms" fill="freeze"/>{caption}</g>"#,s.start).unwrap();
                 } else {
-                    svg.push_str(&timed(&self.captions[i], s.start, s.end, now))
+                    svg.push_str(&timed(caption, s.start, s.end, now))
                 }
             }
         }

@@ -43,7 +43,7 @@ Placement supports simple boxes, pills and diamonds with plain arrows. For compl
 
 Use `kermode example --syntax kermode "Login walkthrough"` or `kermode example "Login walkthrough"` to inspect working examples. Use Kermode flows or Mermaid flowcharts. Append named walkthroughs after diagram code. In .mmd files prefix **every** walkthrough line with `%% `. Reuse exact node IDs. Reverse flows can reuse an existing edge.
 
-```text
+````text
 kermode
 UI -> Auth
 Auth -> DB
@@ -55,6 +55,14 @@ walkthrough "Login" {
     flow UI -> Auth duration 2s
   }
   step "Check and record" {
+    ```sql
+    SELECT id, status FROM users
+    WHERE email = $1;
+    ```
+    ```log
+    10:42:03 INFO  Account lookup started
+    10:42:03 INFO  Found one record in 8 ms
+    ```
     parallel wait all {
       branch "Account" {
         flow Auth -> DB
@@ -70,7 +78,9 @@ walkthrough "Login" {
     flow Auth -> UI
   }
 }
-```
+````
+
+When a step needs code or logs, put fenced blocks directly in the step alongside its actions. Use a language label for code, `log` for log lines and a matching closing fence. Use longer fences around text containing backticks. Preserve indentation and prefix every line in Mermaid with `%% `, including blank lines. Redact secrets. These are literal examples and do not run or affect timing. Prefer HTML for long snippets. Fixed exports preview up to 18 rows per step including labels and wrapping.
 
 Use a short title and explanation for each step. Keep actions on separate lines. Durations apply per action and default to 2s. Use highlight, pulse, show, hide or zoom with a node ID. Use delay 500ms for timed gaps or wait for an interactive pause. Nested branch blocks are sequential. Parallel groups start their children together. Use wait all, wait any, wait none or wait N inside the parallel header. Outstanding branches keep running after an early join. Use background { … } for independent work, repeat 3 { … } for retries and separate walkthroughs for alternative outcomes.
 

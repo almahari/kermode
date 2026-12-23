@@ -143,7 +143,7 @@ The preview highlights the current path and displays explanations. Click a step 
 
 Append walkthroughs to a **Kermode flow**. In a **Mermaid flowchart**, put `%% ` before every walkthrough line to preserve compatibility with other Mermaid readers. Other chart families retain their static export options.
 
-```text
+````text
 kermode flow
 layout right
 ui -> auth
@@ -157,6 +157,14 @@ walkthrough "Sign in" {
   }
   step "Check the account" {
     description "Check the record and log the attempt concurrently."
+    ```sql
+    SELECT id, status FROM users
+    WHERE email = $1;
+    ```
+    ```log
+    10:42:03 INFO  Account lookup started
+    10:42:03 INFO  Found one record in 8 ms
+    ```
     parallel wait all {
       branch "Account" {
         flow auth -> db duration 1s
@@ -176,7 +184,11 @@ walkthrough "Sign in" {
     flow auth -> ui
   }
 }
-```
+````
+
+In **Walkthrough → Edit**, select **+ Code** or **+ Logs** and paste the text. A language label is optional. Save the step, then select a snippet in the player to pause and read it. **Copy** copies its full text. Try step 2 of **Login walkthrough**.
+
+In source, place a fenced block directly inside the step. Use three backticks followed by a language name for code or `log` for logs. Close with the same number of backticks on a separate line. Use a longer fence if the text contains a fence. Kermode removes the opening fence’s indentation and preserves relative spacing and blank lines. Snippets are displayed literally and add no time. Remove secrets before sharing. The editor and HTML retain all snippets. Fixed exports show up to 18 rows of snippets per step, including labels and wrapped lines, with a notice for longer content.
 
 | Construct | Behavior |
 | --- | --- |

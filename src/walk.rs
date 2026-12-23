@@ -123,6 +123,14 @@ pub struct Step {
     pub end: u64,
     pub title: String,
     pub description: String,
+    pub snippets: Vec<Snippet>,
+}
+#[derive(Serialize, Debug)]
+pub struct Snippet {
+    pub first: usize,
+    pub last: usize,
+    pub language: String,
+    pub text: String,
 }
 #[derive(Serialize, Debug)]
 pub struct Event {
@@ -157,16 +165,86 @@ struct Block<'a> {
     last: usize,
     head: Vec<&'a str>,
     body: Vec<Block<'a>>,
+    snippets: Vec<Snippet>,
 }
+// Strip only the Mermaid comment marker. Inside fences, spaces and %% are data.
+fn literal_line(line: &str, commented: bool) -> &str {
+    if commented && let Some(rest) = line.trim_start().strip_prefix("%%") {
+        return rest.strip_prefix(' ').unwrap_or(rest);
+    }
+    line
+}
+
+fn snippet<'a>(
+    opening: &str,
+    first: usize,
+    lines: &mut impl Iterator<Item = (usize, &'a str)>,
+    commented: bool,
+) -> Result<Snippet> {
+    let start = opening.trim_start();
+    let indent = &opening[..opening.len() - start.len()];
+    let suffix = start.trim_start_matches('`');
+    let fence = &start[..start.len() - suffix.len()];
+    let language = suffix.trim();
+    if language.len() > 32
+        || !language
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_+#.-".contains(c))
+    {
+        return Err(format!(
+            "Line {first}: use a short language name like sql, log or rust after the fence"
+        ));
+    }
+    let mut body = Vec::new();
+    for (last, line) in lines {
+        let raw = literal_line(line, commented);
+        if raw.trim() == fence {
+            let text = body.join("\n");
+            if text.trim().is_empty() {
+                return Err(format!("Line {first}: add code or logs between the fences"));
+            }
+            return Ok(Snippet {
+                first,
+                last,
+                language: language.to_owned(),
+                text,
+            });
+        }
+        if raw
+            .chars()
+            .any(|c| (c < ' ' && c != '\t') || matches!(c, '\u{fffe}' | '\u{ffff}'))
+        {
+            return Err(format!(
+                "Line {last}: remove control characters from the snippet"
+            ));
+        }
+        body.push(raw.strip_prefix(indent).unwrap_or(raw));
+    }
+    Err(format!("Line {first}: missing closing {fence} for snippet"))
+}
+
 fn parse(src: &str, first: usize) -> Result<Vec<Block<'_>>> {
     let mut stack = vec![Block {
         first,
         last: first,
         head: vec![],
         body: vec![],
+        snippets: vec![],
     }];
-    for (i, line) in src.lines().enumerate() {
-        let n = i + first;
+    let commented = src.trim_start().starts_with("%%");
+    let mut lines = (first..).zip(src.lines());
+    while let Some((n, line)) = lines.next() {
+        let raw = literal_line(line, commented);
+        if raw.trim_start().starts_with("```") {
+            let parent = stack.last_mut().unwrap();
+            if parent.head.first() != Some(&"step") {
+                return Err(format!("Line {n}: put code or logs directly inside a step"));
+            }
+            parent
+                .snippets
+                .push(snippet(raw, n, &mut lines, commented)?);
+            continue;
+        }
         let t = tokens(clean(line)).map_err(|e| format!("Line {n}: {e}"))?;
         let mut head = vec![];
         for word in t.into_iter().chain([""]) {
@@ -180,6 +258,7 @@ fn parse(src: &str, first: usize) -> Result<Vec<Block<'_>>> {
                     last: n,
                     head: std::mem::take(&mut head),
                     body: vec![],
+                    snippets: vec![],
                 };
                 if word == "{" {
                     if stack.len() > 24 {
@@ -445,7 +524,7 @@ pub fn compile(tail: &str, first: usize, scene: &Scene) -> Result<Vec<Tour>> {
             work: 0,
         };
         let mut t = 0;
-        for step in &b.body {
+        for step in b.body {
             if !matches!(step.head.as_slice(), ["step"] | ["step", _]) {
                 return Err(format!("Line {}: expected a step block", step.first));
             }
@@ -463,11 +542,11 @@ pub fn compile(tail: &str, first: usize, scene: &Scene) -> Result<Vec<Tour>> {
                     ));
                 }
             }
-            s.read(step)?;
+            s.read(&step)?;
             let description = std::mem::take(&mut s.description);
             let title = std::mem::take(&mut s.title);
             let start = t;
-            t = c.sequence(step, t, &s)?;
+            t = c.sequence(&step, t, &s)?;
             c.tour.steps.push(Step {
                 first: step.first,
                 last: step.last,
@@ -479,6 +558,7 @@ pub fn compile(tail: &str, first: usize, scene: &Scene) -> Result<Vec<Tour>> {
                     title
                 },
                 description,
+                snippets: step.snippets,
             });
         }
         if c.tour.steps.is_empty() {
@@ -582,6 +662,64 @@ step "Next" {{ flow B -> C duration 1s }}"#
         assert!(script("step 1 {").is_err());
     }
     #[test]
+    fn snippets_are_literal_and_do_not_change_timing() {
+        let d = script(
+            r#"step "Code" {
+    ````c++
+    if (a < b) { // literal
+        echo("}");
+
+    ```
+    %% untouched
+    ````
+    pulse A
+    ```log
+    WARN  no reply
+    ```
+}"#,
+        )
+        .unwrap();
+        let step = &d.tours[0].steps[0];
+        assert_eq!(step.end, 2000);
+        let blocks = &step.snippets;
+        assert_eq!(blocks.len(), 2);
+        assert_eq!((blocks[0].first, blocks[0].last), (5, 11));
+        assert_eq!(blocks[0].language, "c++");
+        assert_eq!(
+            blocks[0].text,
+            "if (a < b) { // literal\n    echo(\"}\");\n\n```\n%% untouched"
+        );
+        assert_eq!(blocks[1].text, "WARN  no reply");
+    }
+    #[test]
+    fn snippet_errors_point_to_source_lines() {
+        for (input, message) in [
+            ("```js\nabc", "missing closing"),
+            ("```bad label", "language"),
+            ("```\n   \n```", "add code"),
+            ("parallel {\n```log", "directly inside"),
+            ("```log\n\u{0000}", "control characters"),
+        ] {
+            let err = script(&format!("step 1 {{\n{input}\nflow A -> B\n}}"))
+                .err()
+                .unwrap();
+            assert!(err.starts_with("Line ") && err.contains(message), "{err}");
+        }
+    }
+    #[test]
+    fn long_snippets_have_a_bounded_preview() {
+        let mut d = script(&format!(
+            "step 1 {{\n```log\n{}END\n```\npulse B\n}}",
+            "界".repeat(2000)
+        ))
+        .unwrap();
+        let svg = String::from_utf8(d.export("svg", 1., 0, Some(0)).unwrap()).unwrap();
+        assert!(svg.contains("Full text in the HTML export"));
+        assert!(!svg.contains("END"));
+        let html = String::from_utf8(d.export("html", 1., 0, None).unwrap()).unwrap();
+        assert!(html.contains("界END"));
+    }
+    #[test]
     fn login_works_in_both_languages() {
         for catalog in [crate::NATIVE_EXAMPLES, crate::EXAMPLES] {
             let data: serde_json::Value = serde_json::from_str(catalog).unwrap();
@@ -590,6 +728,13 @@ step "Next" {{ flow B -> C duration 1s }}"#
                 assert_eq!(d.tours.len(), 2);
                 assert_eq!(d.tours[0].duration, 12000);
                 assert_eq!(d.tours[0].steps[3].start, 7000);
+                let blocks = &d.tours[0].steps[1].snippets;
+                assert_eq!(blocks.len(), 2);
+                assert_eq!(
+                    blocks[0].text,
+                    "SELECT id, status FROM users\nWHERE email = $1;"
+                );
+                assert!(blocks[1].text.starts_with("10:42:03 INFO"));
                 assert_eq!(d.tours[1].name, "Invalid password");
                 assert_eq!(d.scene.edges.len(), 4);
             }
@@ -599,6 +744,9 @@ step "Next" {{ flow B -> C duration 1s }}"#
     fn passive_html_data_and_rendered_exports() {
         let mut d = script(
             r#"step "Test </script><script>alert(1)" {
+   ```html
+   </script><script>alert(2)</script> & more
+   ```
    flow A -> B duration 100ms
    zoom B duration 100ms
 }"#,
@@ -609,6 +757,7 @@ step "Next" {{ flow B -> C duration 1s }}"#
         let svg = String::from_utf8(d.export("animated", 1., 0, None).unwrap()).unwrap();
         roxmltree::Document::parse(&svg).unwrap();
         assert!(svg.contains("<animateMotion"));
+        assert!(svg.contains("&lt;/script&gt;&lt;script&gt;alert(2)"));
         assert!(
             d.export("png", 1., 0, Some(0))
                 .unwrap()
