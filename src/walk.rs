@@ -728,13 +728,20 @@ step "Next" {{ flow B -> C duration 1s }}"#
                 assert_eq!(d.tours.len(), 2);
                 assert_eq!(d.tours[0].duration, 12000);
                 assert_eq!(d.tours[0].steps[3].start, 7000);
-                let blocks = &d.tours[0].steps[1].snippets;
-                assert_eq!(blocks.len(), 2);
-                assert_eq!(
-                    blocks[0].text,
-                    "SELECT id, status FROM users\nWHERE email = $1;"
-                );
-                assert!(blocks[1].text.starts_with("10:42:03 INFO"));
+                assert_eq!(d.tours[0].steps.len(), 5);
+                assert_eq!(d.tours[1].steps.len(), 3);
+                for tour in &d.tours {
+                    for (i, step) in tour.steps.iter().enumerate() {
+                        assert!(!step.description.is_empty());
+                        let blocks = &step.snippets;
+                        assert_eq!(blocks.len(), 2);
+                        assert_eq!(
+                            blocks[0].language,
+                            if i == 1 { "sql" } else { "javascript" }
+                        );
+                        assert_eq!(blocks[1].language, "log");
+                    }
+                }
                 assert_eq!(d.tours[1].name, "Invalid password");
                 assert_eq!(d.scene.edges.len(), 4);
             }

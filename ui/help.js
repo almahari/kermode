@@ -75,7 +75,7 @@ const lessons = [
     "Walkthroughs",
     "Explain one step at a time",
     "Start with a flowchart. Each walkthrough is a named scenario. Each step has a title, an explanation and actions that play in order. Press play below.",
-    "Choose Login and advance to step 2. Switch between the SQL query and Logs to see what the service did and how long it took.",
+    "Choose Login and switch between code and Logs at each step. Compare the final response in Successful login with the one in Invalid password.",
     {
       "First animation":
         'kermode\nlayout right\nUI -> Auth\n\nwalkthrough "Sign in" {\n  step "Submit" {\n    description "Send the login form."\n    flow UI -> Auth duration 2s\n  }\n  step "Check" {\n    pulse Auth duration 1s\n  }\n  step "Respond" {\n    flow Auth -> UI\n  }\n}',

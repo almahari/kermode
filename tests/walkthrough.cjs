@@ -13,17 +13,27 @@ const fs = require("node:fs");
       await page.waitForSelector("#drawing");
       await page.click("#walk");
       await page.click("text=Try the login example");
+      assert.match(await page.textContent(".snippets code"), /api\.post/);
       await page.click(".step-row:nth-child(2) .jump");
       assert.match(await page.textContent(".snippets code"), /SELECT id/);
       await page.click('.snippets button:text("Logs")');
       assert.match(await page.textContent(".snippets code"), /8 ms/);
       await page.click(".step-row:nth-child(4) .jump");
-      assert.equal(await page.isVisible(".snippets"), false);
+      assert.match(await page.textContent(".snippets code"), /Promise\.all/);
+      await page.click('.snippets button:text("Logs")');
       await page.fill("#player input", "8200");
+      assert.match(await page.textContent(".snippets code"), /Session created/);
       assert.equal(await page.locator("#player .lanes span").count(), 2);
       assert.equal(await page.locator("#player circle").count(), 2);
       await page.selectOption("#editTour", "1");
       assert.match(await page.textContent(".walk-copy strong"), /Attempt/);
+      await page.click(".step-row:nth-child(3) .jump");
+      assert.match(await page.textContent(".snippets code"), /status\(401\)/);
+      await page.click('.snippets button:text("Logs")');
+      assert.match(
+        await page.textContent(".snippets code"),
+        /401 Unauthorized/,
+      );
       await page.click("#newStep");
       await page.fill("#stepTitle", "Two checks");
       await page.fill("#stepText", "Run both requests.");
