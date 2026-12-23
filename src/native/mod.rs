@@ -354,7 +354,7 @@ mod tests {
 
     #[test]
     fn native_examples_export_in_every_format() {
-        let catalog: serde_json::Value = serde_json::from_str(NATIVE_EXAMPLES).unwrap();
+        let catalog: serde_json::Value = serde_json::from_str(&NATIVE_EXAMPLES).unwrap();
         for (name, example) in catalog.as_object().unwrap() {
             let src = example.as_str().unwrap();
             assert!(matches(src));

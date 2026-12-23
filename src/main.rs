@@ -14,7 +14,12 @@ use std::{
     process::ExitCode,
 };
 
-const NATIVE_EXAMPLES: &str = include_str!("../ui/kermode.json");
+// The shared catalog also contains a flow that needs the .NET arrow parser.
+static NATIVE_EXAMPLES: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    let mut catalog: Value = serde_json::from_str(include_str!("../ui/kermode.json")).unwrap();
+    catalog.as_object_mut().unwrap().remove("Mixed arrows");
+    catalog.to_string()
+});
 const EXAMPLES: &str = include_str!("../ui/examples.json");
 
 #[derive(Parser)]
@@ -203,7 +208,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         Action::Themes => println!("{}", themes().join("\n")),
         Action::Example { name, syntax } => {
             let catalog: Value = serde_json::from_str(if syntax == "kermode" {
-                NATIVE_EXAMPLES
+                &NATIVE_EXAMPLES
             } else {
                 EXAMPLES
             })?;

@@ -111,9 +111,66 @@ foreach (var catalog in catalogs)
             );
     }
 }
-Check(total == 51, "catalog coverage");
+Check(total == 52, "catalog coverage");
 Console.WriteLine(
     $"Rendered {total} templates to SVG, PNG and JPEG and checked login in all {Renderer.Themes.Length} themes."
+);
+
+const string mixed = """
+    kermode flow
+    A -> B "Request" curve smooth color #2178ae width 3 => C head diamond
+    A -> D curve straight head none
+    A -> E curve step pattern dotted head circle
+    links #7755ee
+    curve rounded
+    radius 20
+    place A 0 0
+    place B 300 -120
+    place C 620 0
+    place D 300 0
+    place E 300 120
+    walkthrough "Login" {
+        step "Send" { flow A -> B }
+        step "Read" { flow B -> C }
+    }
+    """;
+var arrows = Renderer.Draw(mixed, "bloom");
+var paths = arrows.Scene.Edges.Select(e => e[2]).ToArray();
+Check(paths[0].Contains('C') && paths[1].Contains('Q'), "mixed curves");
+Check(paths[2] == "M71 0L229 0" && paths[3].Count(c => c == 'L') == 3, "straight and step");
+Check(
+    arrows.Arrows[1].Style is { Radius: 20, Pattern: "dashed", Color: "#7755ee" },
+    "inherited defaults"
+);
+var svgRoot = XElement.Parse(arrows.Svg);
+var links = svgRoot.Elements(svgRoot.Name.Namespace + "path").ToArray();
+Check(links.Select(e => (string?)e.Attribute("d")).SequenceEqual(paths), "scene geometry");
+Check(
+    (string?)links[0].Attribute("stroke-width") == "3"
+        && (string?)links[0].Attribute("stroke") == "#2178ae",
+    "line style"
+);
+Check(
+    links[2].Attribute("marker-end") == null
+        && (string?)links[3].Attribute("stroke-linecap") == "round",
+    "heads and dots"
+);
+var motion = Encoding.UTF8.GetString(Export.Create(arrows, "animated", 1, 0, null));
+foreach (var path in paths.Take(2))
+    Check(motion.Contains($"path=\"{path}\""), "walkthrough motion path");
+Check(Export.Create(arrows, "png", 1, 0, 1).Length > 100, "rounded snapshot");
+foreach (string pin in new[] { "", "\nplace A 0 0" })
+{
+    var loop = Renderer.Draw("kermode\nA -> A curve smooth" + pin, "bloom");
+    Check(loop.Scene.Edges.Single()[2].Contains('Q'), "smooth self-loop");
+}
+var mermaidArrows = Renderer.Draw(
+    "flowchart LR\nA --> B\nA --> C\nlinkStyle 0 interpolate basis stroke:#2178ae\nlinkStyle 1 interpolate step stroke:#7755ee",
+    "bloom"
+);
+Check(
+    mermaidArrows.Scene.Edges[0][2].Contains('C') && mermaidArrows.Svg.Contains("#7755ee"),
+    "Mermaid linkStyle"
 );
 
 const string native = """
@@ -161,6 +218,14 @@ foreach (
     var invalid in new[]
     {
         "a ->",
+        "a -> b curve wavy",
+        "a -> b curve -> c",
+        "a -> b color red",
+        "a -> b width NaN",
+        "a -> b radius -1",
+        "a -> b head square",
+        "a -> b pattern unknown",
+        "a -> b unsupported x",
         "layout grid 0",
         "place a NaN 4",
         "diamond a \"unfinished",

@@ -16,6 +16,7 @@ internal sealed record Drawing(
 )
 {
     public List<Tour> Tours { get; } = [];
+    public List<ArrowEdit> Arrows { get; } = [];
 }
 
 internal static class Renderer
@@ -66,12 +67,21 @@ internal static class Renderer
     private static Drawing Native(string[] lines, string theme)
     {
         var rows = lines
-            .Select((s, i) => (Line: i + 1, Words: At(i + 1, () => Tokens(s))))
+            .Select(
+                (s, i) =>
+                {
+                    List<int> ends = [];
+                    return (Line: i + 1, Words: At(i + 1, () => Tokens(s, ends)), Ends: ends);
+                }
+            )
             .Where(row => row.Words.Length > 0)
             .ToArray();
-        var (line, header) = rows[0];
+        var (line, header, _) = rows[0];
         if (header is ["kermode", "sequence" or "bar" or "line" or "timeline" or "pie"])
-            return Mermaid.Render(Charts.Convert(header[1], rows.Skip(1)), theme);
+            return Mermaid.Render(
+                Charts.Convert(header[1], rows.Skip(1).Select(r => (r.Line, r.Words))),
+                theme
+            );
         if (header is not (["kermode"] or ["kermode", "flow"]))
             throw Error($"Line {line}: Choose kermode flow, sequence, pie, timeline, bar or line");
         var graph = new Graph();
@@ -80,7 +90,7 @@ internal static class Renderer
                 row.Line,
                 () =>
                 {
-                    graph.Parse(row.Words);
+                    graph.Parse(row.Words, row.Line, row.Ends);
                     return true;
                 }
             );
@@ -92,6 +102,7 @@ internal static class Renderer
 internal sealed class Canvas(string line, string? background, bool mermaid)
 {
     private readonly StringBuilder edges = new(),
+        markers = new(),
         labels = new(),
         nodes = new();
     private double left = double.PositiveInfinity,
@@ -108,7 +119,7 @@ internal sealed class Canvas(string line, string? background, bool mermaid)
         bottom = Math.Max(bottom, y + dy);
     }
 
-    public void Edge(string a, string b, string path, bool dashed = false)
+    public void Edge(string a, string b, string path, ArrowStyle? style = null)
     {
         Scene.Edges.Add([a, b, path]);
         if (mermaid)
@@ -118,9 +129,39 @@ internal sealed class Canvas(string line, string? background, bool mermaid)
             );
             return;
         }
-        var dash = dashed ? " stroke-dasharray=\"6 5\"" : "";
+        ArgumentNullException.ThrowIfNull(style);
+        string color = Escape(style.Color ?? line);
+        var dash = style.Pattern switch
+        {
+            "dashed" =>
+                $" stroke-dasharray=\"{Math.Max(6, style.Width * 2)} {Math.Max(5, style.Width)}\"",
+            "dotted" =>
+                $" stroke-linecap=\"round\" stroke-dasharray=\"0.1 {Math.Max(5, style.Width * 2)}\"",
+            _ => "",
+        };
+        string end = style.Head == "none" ? "" : " marker-end=\"url(#arrow)\"";
+        if (
+            style.Head != "none"
+            && (style.Head != "arrow" || style.Color != line || style.Width > 2)
+        )
+        {
+            string id = $"arrow{Scene.Edges.Count}";
+            string shape = style.Head switch
+            {
+                "open" =>
+                    $"<path d=\"M1 1L9 5L1 9\" fill=\"none\" stroke=\"{color}\" stroke-width=\"1.5\"/>",
+                "diamond" => $"<path d=\"M0 5L5 0L10 5L5 10Z\" fill=\"{color}\"/>",
+                "circle" => $"<circle cx=\"5\" cy=\"5\" r=\"5\" fill=\"{color}\"/>",
+                _ => $"<path d=\"M0 0L10 5L0 10L2 5Z\" fill=\"{color}\"/>",
+            };
+            double size = Math.Max(10, 6 + style.Width * 2);
+            markers.Append(
+                $"<marker id=\"{id}\" viewBox=\"0 0 10 10\" markerUnits=\"userSpaceOnUse\" markerWidth=\"{size}\" markerHeight=\"{size}\" refX=\"9\" refY=\"5\" orient=\"auto\">{shape}</marker>"
+            );
+            end = $" marker-end=\"url(#{id})\"";
+        }
         edges.Append(
-            $"<path d=\"{path}\" stroke=\"{Escape(line)}\"{dash} fill=\"none\" stroke-width=\"1.8\" stroke-linejoin=\"round\" marker-end=\"url(#arrow)\"/>"
+            $"<path d=\"{path}\" stroke=\"{color}\"{dash} fill=\"none\" stroke-width=\"{style.Width}\" stroke-linejoin=\"round\"{end}/>"
         );
     }
 
@@ -191,7 +232,7 @@ internal sealed class Canvas(string line, string? background, bool mermaid)
                 mermaid ? "tip" : "arrow"
             )}" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0 0L10 5L0 10L2 5Z" fill="{Escape(
                 line
-            )}"/></marker></defs>{edges}{labels}{nodes}</svg>
+            )}"/></marker>{markers}</defs>{edges}{labels}{nodes}</svg>
             """;
         return new(svg, "flowchart", background, true, Scene, warnings);
     }

@@ -94,6 +94,67 @@ const { chromium, webkit, firefox } = require("playwright"),
       await p.reload();
       await ready();
       assert.equal(await p.inputValue("#source"), native);
+      // Only the .NET backend advertises the native arrow syntax.
+      const catalog = await p.request.get(
+        new URL("/examples/kermode", p.url()).href,
+      );
+      if (Object.hasOwn(await catalog.json(), "Mixed arrows")) {
+        const chain =
+          'kermode\ncurve rounded\nA->B "🗝 // login" color #225588=>C // keep\nA -> C\nwalkthrough "Demo" {\nstep 1 { flow B -> C }\n}';
+        await p.fill("#source", chain);
+        await ready();
+        await p.click("#style");
+        await p.click("#arrowTab");
+        await p.selectOption("#arrowSelect", "1");
+        assert.equal(await p.inputValue("#arrowPattern"), "dashed");
+        assert.equal(await p.inputValue("#arrowRadius"), "12");
+        await p.click("#routes [value=smooth]");
+        await p.fill("#arrowWidth", "3");
+        await p.selectOption("#arrowHead", "open");
+        await p.click("#applyArrow");
+        await ready();
+        const styled = chain.replace(
+          "=>C",
+          "=>C curve smooth width 3 head open",
+        );
+        assert.equal(await p.inputValue("#source"), styled);
+        await p.click("#resetArrow");
+        await ready();
+        assert.equal(await p.inputValue("#source"), chain);
+        await p.click("#undo");
+        await ready();
+        assert.equal(await p.inputValue("#source"), styled);
+        await p.click("#code");
+      }
+      const mermaid =
+        'flowchart LR\nA --> B\nA --> C\n    linkStyle 0 stroke:#558822\n%% walkthrough "Demo" {\n%% step 1 { flow A -> C }\n%% }';
+      await p.fill("#source", mermaid);
+      await ready();
+      await p.click("#style");
+      await p.click("#arrowTab");
+      await p.selectOption("#arrowSelect", "1");
+      await p.click("#routes [value=rounded]");
+      await p.fill("#arrowColor", "#be3366");
+      await p.click("#applyArrow");
+      await ready();
+      assert.equal(
+        await p.inputValue("#source"),
+        mermaid.replace(
+          "%% walkthrough",
+          "    linkStyle 1 interpolate rounded stroke:#be3366\n%% walkthrough",
+        ),
+      );
+      await p.fill("#arrowWidth", "4");
+      await p.click("#applyArrow");
+      await ready();
+      assert.match(
+        await p.inputValue("#source"),
+        /stroke:#be3366,stroke-width:4px/,
+      );
+      await p.click("#resetArrow");
+      await ready();
+      assert.equal(await p.inputValue("#source"), mermaid);
+      await p.click("#code");
       await p.fill("#source", s);
       await ready();
       assert.equal(await p.textContent("#syntax"), "Mermaid");

@@ -19,7 +19,7 @@ internal static class Syntax
     }
 
     // Retain quotes until a label is expected to distinguish text from commands.
-    public static string[] Tokens(string line)
+    public static string[] Tokens(string line, List<int>? ends = null)
     {
         List<string> words = [];
         bool Symbol(int i) =>
@@ -58,6 +58,7 @@ internal static class Syntax
                 )
                     i++;
             words.Add(line[start..i]);
+            ends?.Add(i);
         }
         return words.ToArray();
     }

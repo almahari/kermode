@@ -4,7 +4,7 @@ Write Kermode or Mermaid in a two-pane editor, or turn a diagram into an image o
 
 ## Start from source
 
-Use the **.NET 8 SDK** on Windows, macOS or Linux (x64 or ARM64). From the checkout root on the `dotnet-8` branch run
+Use the **.NET 8 SDK** on Windows, macOS or Linux (x64 or ARM64). From the checkout root run
 
 ```sh
 dotnet restore Kermode.csproj --locked-mode
@@ -88,13 +88,40 @@ style revise fill #ffedd5 stroke #ea580c text #9a3412
 | `box api "Store API"` | Declare an ID and optional label. Other shapes are `pill`, `diamond`, `circle` and `database`. `node` is an alias for `box`. |
 | `component service box fill #e3efff` | Define a reusable named shape with optional colors. Use it as `service api "API"`. |
 | `a -> b "Yes"`, `a => c "No"` | Solid and dashed arrows with optional labels. Chain multiple arrows on one line. |
-| `links #635e71` | Set the color of all arrows. |
+| `links #635e71`, `curve rounded`, `radius 16` | Set the default arrow color, route and corner radius on separate lines. |
 | `style api fill #ffffff stroke #333333 text #000000` | Override any subset of node colors. The same properties work on declarations and components. |
 | `place api 200 100` | Pin a node center at X and Y, including negative coordinates. |
 
 Use one instruction per line. IDs begin with an ASCII letter or underscore, then allow letters, digits, underscores and hyphens. Labels are single-line double-quoted strings with JSON escapes. Use `//` for comments and six-digit hex colors. Declare components before using them. Apply `style` and `place` after a node first appears. The Style tab writes those instructions. Reset removes the standalone overrides, preserving the declaration.
 
-Kermode flows support up to 500 nodes and 1,000 links. Automatic layout uses the Naiad graph engine with Kermode's own C# parser and SVG drawing code. Grid and manually positioned links use direct lines. Check spacing and crossings when overriding the automatic route.
+Kermode flows support up to 500 nodes and 1,000 links. Automatic layout uses the Naiad graph engine with Kermode's own C# parser and SVG drawing code. Grid and manually positioned links use direct lines by default. Check spacing and crossings when overriding the automatic route.
+
+### Mix arrow styles
+
+Open **Templates → Kermode → Mixed arrows**. In **Style → Arrows**, select a connection, choose a route and line settings, then click **Apply arrow**. **Reset arrow** restores the diagram defaults and the original `->` or `=>` pattern. Each connection in a chain has its own entry.
+
+```text
+kermode flow
+layout right
+curve rounded
+radius 16
+UI -> Auth width 3 -> DB "Read" curve smooth color #1676ce
+Auth -> Token "Allow" curve straight color #0b966e head open
+Auth => Audit "Record" head diamond
+```
+
+Put options after the destination and optional quoted label, before the next arrow. Only that link changes. Walkthroughs and exports follow the same paths.
+
+| Option | Values |
+| --- | --- |
+| `curve` | `auto` (default), `straight`, `smooth`, `step` or `rounded` |
+| `radius` | 0–200 SVG units, default 12. Rounded corners shrink to fit short segments. |
+| `color` | A six-digit hex color, e.g. `#1676ce` |
+| `width` | 0.5–10 SVG units, default 1.8 |
+| `pattern` | `solid`, `dashed` or `dotted` |
+| `head` | `arrow`, `open`, `diamond`, `circle` or `none` |
+
+Aligned nodes may have a direct route with no visible bends. For a preview of all three routes, try a branch with destinations at different heights.
 
 ### Messages and charts
 
@@ -118,6 +145,17 @@ Replace `pie` with `bar` or `line` for the same data. Pie values must be positiv
 Use Mermaid for the rest of its diagram catalog, including classes, ER diagrams, Gantt charts and mind maps. All existing Mermaid commands and the default example list still work.
 
 ## Mermaid styling and layout
+
+For automatically laid out Mermaid flowcharts, **Style → Arrows** writes one `linkStyle` rule per edited connection. Mermaid counts links from zero in source order. Use the arrow syntax itself to choose the head. Adding `linkStyle` switches simple Bloom flows to Mermaid layout and is incompatible with manual `%% @place` directives.
+
+```mermaid
+flowchart LR
+    Auth --> DB
+    Auth --> Token
+    Auth --> Audit
+    linkStyle 0 interpolate basis stroke:#1676ce,stroke-width:3px
+    linkStyle 2 interpolate rounded stroke:#7856ce,stroke-dasharray:6 5
+```
 
 Bloom is the initial Kermode preset. It colors simple flowcharts by shape and branch position. For the renderer's standard geometry choose **Default**. Try Forest, Neutral, Dark, Neo, Redux and Classic variants with the theme picker. Individual diagram families use different subsets of the theme variables. Mermaid source configuration can override preset values.
 
@@ -239,7 +277,7 @@ kermode render login.kmd --step 4 -o session.png
 
 ## Coverage and tests
 
-Kermode uses [Naiad 0.2.1](https://crates.io/crates/naiad/0.2.1) with all diagram features and [naiad-raster](https://crates.io/crates/naiad-raster). The [ten Kermode templates](ui/kermode.json) exercise the new syntax. The [41 runnable Mermaid examples](ui/examples.json) cover the [Mermaid 13.0.0 catalog](https://mermaid.js.org/intro/) including both C4 notations, four railroad syntaxes, JSON, YAML, ZenUML and Info. Coverage is by diagram family. Browser-specific interactions, custom plugin loading and identical output for every Mermaid input are outside the compatibility tests.
+Kermode uses [Naiad 0.2.1](https://crates.io/crates/naiad/0.2.1) with all diagram features and [naiad-raster](https://crates.io/crates/naiad-raster). The [eleven Kermode templates](ui/kermode.json) exercise the new syntax. The [41 runnable Mermaid examples](ui/examples.json) cover the [Mermaid 13.0.0 catalog](https://mermaid.js.org/intro/) including both C4 notations, four railroad syntaxes, JSON, YAML, ZenUML and Info. Coverage is by diagram family. Browser-specific interactions, custom plugin loading and identical output for every Mermaid input are outside the compatibility tests.
 
 Run `dotnet run --project tests/net8 -c Release` for the offline .NET tests. They render every template in SVG, PNG and JPEG, check both login paths in every theme, and exercise layouts, validation, scheduling, snippets, and walkthrough exports. The [CI workflow](.github/workflows/check.yml) builds, tests and publishes packages for Windows, macOS and Linux.
 

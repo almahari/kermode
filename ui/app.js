@@ -1,5 +1,6 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
+const refreshArrows = setupArrowSettings();
 let player,
   latest,
   wantedScenario = 0,
@@ -155,6 +156,7 @@ function update() {
   timer = setTimeout(() => preview(id), 140);
 }
 function setValid(ok) {
+  $("arrowSettings").inert = !ok;
   document
     .querySelectorAll("#exports button:not(#sourceExport)")
     .forEach((b) => (b.disabled = !ok));
@@ -180,8 +182,8 @@ function paint() {
   const lines = source.value.split("\n");
   $("nums").textContent = lines.map((_, i) => i + 1).join("\n") + "\n ";
   const pattern = isNative()
-    ? /\/\/.*$|"(?:\\.|[^"\\])*"|\b(?:walkthrough|step|parallel|branch|wait|duration|description|pulse|highlight|show|hide|zoom|background|repeat|delay|color|kermode|flow|sequence|pie|timeline|bar|line|title|layout|grid|up|down|left|right|component|style|place|gap|links|fill|stroke|text|box|node|diamond|database|pill|circle|actor)\b|[-=]>|#[a-fA-F0-9]{6}|\b[A-Z]\b/g
-    : /%%.*$|\b(?:flowchart|graph|sequenceDiagram|stateDiagram|classDiagram|erDiagram|gantt|mindmap|pie|journey|gitGraph|TD|TB|LR|RL|BT|classDef|style|subgraph|end|participant|title|section|class|state|actor)\b|\|[^|]*\||[-.=]+>|\b[A-Z]\b|[()[\]{}]|"[^"]*"/g;
+    ? /\/\/.*$|"(?:\\.|[^"\\])*"|\b(?:walkthrough|step|parallel|branch|wait|duration|description|pulse|highlight|show|hide|zoom|background|repeat|delay|color|kermode|flow|sequence|pie|timeline|bar|line|title|layout|grid|up|down|left|right|component|style|place|gap|links|curve|radius|pattern|head|width|rounded|straight|smooth|dotted|dashed|solid|fill|stroke|text|box|node|diamond|database|pill|circle|actor)\b|[-=]>|#[a-fA-F0-9]{6}|\b[A-Z]\b/g
+    : /%%.*$|\b(?:flowchart|graph|sequenceDiagram|stateDiagram|classDiagram|erDiagram|gantt|mindmap|pie|journey|gitGraph|TD|TB|LR|RL|BT|classDef|linkStyle|interpolate|style|subgraph|end|participant|title|section|class|state|actor)\b|\|[^|]*\||[-.=]+>|\b[A-Z]\b|[()[\]{}]|"[^"]*"/g;
   $("highlight").innerHTML =
     lines
       .map((line) =>
@@ -273,6 +275,7 @@ async function preview(id) {
     setValid(true);
     refreshNodes(svg, data.kind, data.placeable);
     latest = data;
+    refreshArrows(svg);
     $("author").inert = false;
     mountWalk(data);
     layout();

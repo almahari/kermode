@@ -71,6 +71,10 @@ fn handle(req: &mut Request, host: &str) -> Result<(&'static str, Vec<u8>), Stri
             "text/javascript; charset=utf-8",
             include_bytes!("../ui/author.js").to_vec(),
         )),
+        (&Method::Get, "/arrows.js") => Ok((
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/arrows.js").to_vec(),
+        )),
         (&Method::Get, "/") => Ok((
             "text/html; charset=utf-8",
             include_bytes!("../ui/index.html").to_vec(),

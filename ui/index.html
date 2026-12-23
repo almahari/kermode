@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/player.css" />
     <script src="/player.js" defer></script>
     <script src="/author.js" defer></script>
+    <script src="/arrows.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
@@ -108,37 +109,103 @@
           ></textarea>
         </div>
         <section id="settings" hidden>
-          <h3>Diagram theme</h3>
-          <div id="presets"></div>
-          <div id="custom">
-            <h3>Flowchart nodes</h3>
-            <label
-              >Node
-              <select id="node"></select
-            ></label>
-            <div class="pair">
-              <label>Fill <input type="color" id="fill" /></label>
-              <label>Outline <input type="color" id="stroke" /></label>
-              <label>Text <input type="color" id="ink" /></label>
-            </div>
-            <div id="position">
-              <h3>Position</h3>
-              <div class="pair">
-                <label
-                  >X <input type="number" id="x" min="-100000" max="100000"
-                /></label>
-                <label
-                  >Y <input type="number" id="y" min="-100000" max="100000"
-                /></label>
-              </div>
-              <p>Coordinates set the node center. Arrows move with it.</p>
-            </div>
-            <button id="apply" class="primary">Apply changes</button
-            ><button id="reset">Reset node</button>
+          <div id="stylePicker" hidden>
+            <button id="themeTab" aria-pressed="true">Theme & nodes</button>
+            <button id="arrowTab" aria-pressed="false">Arrows</button>
           </div>
-          <p id="guide">
-            Use Mermaid configuration in the code for custom colors and layout.
-          </p>
+          <div id="themeSettings">
+            <p id="placementHint" hidden>
+              Mermaid arrow styles need automatic layout. Remove the %% @place
+              lines to enable the Arrows panel.
+            </p>
+            <h3>Diagram theme</h3>
+            <div id="presets"></div>
+            <div id="custom">
+              <h3>Flowchart nodes</h3>
+              <label
+                >Node
+                <select id="node"></select
+              ></label>
+              <div class="pair">
+                <label>Fill <input type="color" id="fill" /></label>
+                <label>Outline <input type="color" id="stroke" /></label>
+                <label>Text <input type="color" id="ink" /></label>
+              </div>
+              <div id="position">
+                <h3>Position</h3>
+                <div class="pair">
+                  <label
+                    >X <input type="number" id="x" min="-100000" max="100000"
+                  /></label>
+                  <label
+                    >Y <input type="number" id="y" min="-100000" max="100000"
+                  /></label>
+                </div>
+                <p>Coordinates set the node center. Arrows move with it.</p>
+              </div>
+              <button id="apply" class="primary">Apply changes</button
+              ><button id="reset">Reset node</button>
+            </div>
+            <p id="guide">
+              Use Mermaid configuration in the code for custom colors and
+              layout.
+            </p>
+          </div>
+          <form id="arrowSettings" hidden>
+            <h3>Connection</h3>
+            <select id="arrowSelect" aria-label="Connection"></select>
+            <h3>Route</h3>
+            <div id="routes" role="group" aria-label="Arrow route"></div>
+            <div class="pair" id="radiusRow">
+              <label
+                >Corner radius
+                <input
+                  id="arrowRadius"
+                  type="number"
+                  min="0"
+                  max="200"
+                  step="any"
+                  required
+              /></label>
+            </div>
+            <h3>Line</h3>
+            <div class="pair">
+              <label>Color <input id="arrowColor" type="color" /></label>
+              <label
+                >Width
+                <input
+                  id="arrowWidth"
+                  type="number"
+                  min="0.5"
+                  max="10"
+                  step="any"
+                  required
+              /></label>
+            </div>
+            <div class="pair">
+              <label
+                >Pattern
+                <select id="arrowPattern">
+                  <option value="solid">Solid</option>
+                  <option value="dashed">Dashed</option>
+                  <option value="dotted">Dotted</option>
+                </select>
+              </label>
+              <label id="headRow"
+                >Head
+                <select id="arrowHead">
+                  <option value="arrow">Filled</option>
+                  <option value="open">Open</option>
+                  <option value="diamond">Diamond</option>
+                  <option value="circle">Circle</option>
+                  <option value="none">None</option>
+                </select>
+              </label>
+            </div>
+            <p id="arrowHint"></p>
+            <button id="applyArrow" class="primary">Apply arrow</button>
+            <button type="button" id="resetArrow">Reset arrow</button>
+          </form>
         </section>
         <section id="author" hidden></section>
         <footer>

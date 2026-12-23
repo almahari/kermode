@@ -721,7 +721,7 @@ step "Next" {{ flow B -> C duration 1s }}"#
     }
     #[test]
     fn login_works_in_both_languages() {
-        for catalog in [crate::NATIVE_EXAMPLES, crate::EXAMPLES] {
+        for catalog in [crate::NATIVE_EXAMPLES.as_str(), crate::EXAMPLES] {
             let data: serde_json::Value = serde_json::from_str(catalog).unwrap();
             for theme in crate::themes() {
                 let d = draw(data["Login walkthrough"].as_str().unwrap(), theme).unwrap();

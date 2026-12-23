@@ -1,6 +1,7 @@
 {
   "Flow": "kermode flow\nlayout down\n\n// Reuse the same shape and colors\ncomponent task box fill #ffe8ed stroke #ed768c\n\npill start \"Order placed\"\ndiamond ready \"In stock?\"\ntask ship \"Ship order\"\ntask notify \"Notify customer\"\ndatabase db \"Orders\"\n\nstart -> ready\nready -> ship \"Yes\"\nready -> notify \"No\"\nship -> db\nnotify -> db",
   "Quick start": "kermode\nlayout right\nPlan -> Build -> Ship",
+  "Mixed arrows": "kermode flow\nlayout right\ngap 96\nlinks #7856ce\ncurve rounded\nradius 20\n\npill login \"Sign in\"\nbox auth \"Auth service\"\ndatabase db \"Accounts\"\nbox token \"Issue token\"\nbox audit \"Audit log\"\n\nlogin -> auth \"Submit\" width 3\nauth -> db \"Read\" curve smooth color #1676ce width 3\nauth -> token \"Allow\" curve straight color #0b966e head open\nauth => audit \"Record\" head diamond",
   "Grid": "kermode flow\nlayout grid 2\ngap 80\n\nbox ui \"Storefront\"\nbox api \"Order service\"\ncircle user \"Buyer\"\ndatabase db \"Orders\"\n\nuser -> ui -> api -> db\nstyle api fill #eee8ff stroke #8960ed text #5834af",
   "Placement": "kermode flow\nlinks #8265cb\npill start \"Submit\"\nbox review \"Review\"\npill done \"Publish\"\n\nplace start 100 80\nplace review 340 190\nplace done 580 80\n\nstart -> review => done",
   "Sequence": "kermode sequence\nactor app \"Mobile app\"\nactor store \"Store\"\nactor bank \"Bank\"\n\napp -> store \"Place order\"\nstore -> bank \"Charge card\"\nbank => store \"Approved\"\nstore => app \"Show receipt\"",

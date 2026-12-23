@@ -59,13 +59,16 @@ internal sealed class Graph
         }
     }
 
-    private sealed record Edge(Node A, Node B, string Text, bool Dashed);
+    private sealed record Edge(Node A, Node B, ArrowEdit Edit)
+    {
+        public string Text => Edit.Label;
+    }
 
     private readonly Dictionary<string, Node> nodes = [];
     private readonly Dictionary<string, Style> components = [];
     private readonly List<Edge> edges = [];
     private string direction = "TB";
-    private string? line;
+    private ArrowStyle defaults = new(Curve: "auto", Radius: 12);
     private double? gap;
     private int columns;
 
@@ -85,7 +88,7 @@ internal sealed class Graph
     private static bool Shape(string name) =>
         name is "box" or "node" or "pill" or "circle" or "database" or "diamond";
 
-    public void Parse(string[] t)
+    public void Parse(string[] t, int number, List<int> ends)
     {
         switch (t)
         {
@@ -100,7 +103,16 @@ internal sealed class Graph
                     var label = i < t.Length && t[i].StartsWith('"') ? Label(t[i++]) : "";
                     if (edges.Count >= 1000)
                         throw Error("A flow can have up to 1000 edges");
-                    edges.Add(new(from, to, label, op == "=>"));
+                    int start = ends[i - 1];
+                    var style = new ArrowStyle(Pattern: op == "=>" ? "dashed" : "solid");
+                    while (i < t.Length && t[i] is not ("->" or "=>"))
+                    {
+                        string key = t[i++];
+                        if (i == t.Length || t[i] is "->" or "=>")
+                            throw Error($"Missing value for arrow option '{key}'");
+                        style = style.With(key, t[i++]);
+                    }
+                    edges.Add(new(from, to, new(number, start, ends[i - 1], label, style)));
                     from = to;
                 }
                 break;
@@ -122,7 +134,10 @@ internal sealed class Graph
                 gap = Number(distance, 10, 1000);
                 break;
             case ["links", var color]:
-                line = Color(color);
+                defaults = defaults.With("color", color);
+                break;
+            case ["curve" or "radius", var value] when !components.ContainsKey(t[0]):
+                defaults = defaults.With(t[0], value);
                 break;
             case ["place", var key, var x, var y]:
                 Get(key).Position = [Coord(x), Coord(y)];
@@ -178,6 +193,32 @@ internal sealed class Graph
     private sealed record Route(double[][] points, double[]? label);
 
     private sealed record Plan(Dictionary<string, double[]> nodes, Dictionary<string, Route> edges);
+
+    private static double[][] DirectRoute(Node a, Node b, bool horizontal, bool bent)
+    {
+        if (a == b)
+        {
+            double x = a.Center[0] + a.Width / 2 + 36,
+                y = a.Center[1] - a.Height / 2 - 36;
+            double[] right = [x, a.Center[1]],
+                top = [a.Center[0], y];
+            // The first and last points become ports on the node boundary.
+            return bent ? [right, right, [x, y], top, top] : [right, [x, y], top];
+        }
+        if (!bent)
+            return [b.Center, a.Center];
+        return horizontal
+            ?
+            [
+                [b.Center[0], a.Center[1]],
+                [a.Center[0], b.Center[1]],
+            ]
+            :
+            [
+                [a.Center[0], b.Center[1]],
+                [b.Center[0], a.Center[1]],
+            ];
+    }
 
     public Drawing Render(string theme)
     {
@@ -253,44 +294,43 @@ internal sealed class Graph
                 );
         }
         string? bg = theme.Contains("dark") ? "#191c2b" : null;
-        var canvas = new Canvas(line ?? metrics.line, bg, false);
+        string line = defaults.Color ?? metrics.line;
+        var canvas = new Canvas(line, bg, false);
+        List<ArrowEdit> edits = [];
         for (int i = 0; i < edges.Count; i++)
         {
-            var (a, b, text, dashed) = edges[i];
+            var (a, b, edit) = edges[i];
+            string text = edit.Label;
+            var style = edit.Style with
+            {
+                Curve = edit.Style.Curve ?? defaults.Curve,
+                Radius = edit.Style.Radius ?? defaults.Radius,
+                Color = edit.Style.Color ?? line,
+            };
+            edits.Add(edit with { Style = style });
             var auto = columns == 0 && a.Position == null && b.Position == null;
             var route = auto ? plan.edges.GetValueOrDefault(i.ToString()) : null;
-            var path = route?.points;
-            if (path == null || path.Length < 2)
-            {
-                double x = a.Center[0] + a.Width / 2 + 36,
-                    y = a.Center[1] - a.Height / 2 - 36;
-                path =
-                    a == b
-                        ?
-                        [
-                            [x, a.Center[1]],
-                            [x, y],
-                            [a.Center[0], y],
-                        ]
-                        : [b.Center, a.Center];
-            }
+            bool horizontal = auto
+                ? direction is "LR" or "RL"
+                : Math.Abs(a.Center[0] - b.Center[0]) - (a.Width + b.Width) / 2
+                    >= Math.Abs(a.Center[1] - b.Center[1]) - (a.Height + b.Height) / 2;
+            if (style.Curve == "straight" && a != b && route?.points.Length > 2)
+                route = null;
+            var path = route?.points is { Length: >= 2 } points
+                ? points
+                : DirectRoute(a, b, horizontal, style.Curve is "rounded" or "smooth" or "step");
             path[0] = a.Port(path[0]);
             path[^1] = b.Port(path[^1]);
             foreach (var p in path)
                 canvas.Include(p[0], p[1]);
-            canvas.Edge(
-                a.Key,
-                b.Key,
-                "M" + string.Join("L", path.Select(p => $"{p[0]} {p[1]}")),
-                dashed
-            );
+            canvas.Edge(a.Key, b.Key, style.Path(path, horizontal, a == b), style);
             if (text.Length == 0)
                 continue;
             var pos =
                 route?.label
                 ?? (
                     a == b
-                        ? path[1]
+                        ? path[route == null ? path.Length / 2 : 1]
                         : [(path[0][0] + path[^1][0]) / 2, (path[0][1] + path[^1][1]) / 2]
                 );
             canvas.Caption(
@@ -328,6 +368,8 @@ internal sealed class Graph
                 s.Text ?? metrics.inks[i] ?? ink
             );
         }
-        return canvas.Finish([]);
+        var drawing = canvas.Finish([]);
+        drawing.Arrows.AddRange(edits);
+        return drawing;
     }
 }

@@ -32,10 +32,17 @@ const lessons = [
         'kermode\ncomponent task box fill #dff8ee\npill start "New order"\ntask pack "Pack"\ntask ship "Ship"\nstart -> pack -> ship',
       Colors:
         'kermode\nlayout right\nlinks #7050ee\ncircle ui "App"\ndatabase db "Orders"\nui -> db\nstyle db fill #fff3d8 stroke #dd9525 text #783d00',
+      "Mixed arrows": "@Mixed arrows",
+      "Mermaid arrows":
+        "flowchart LR\n  Auth --> DB\n  Auth --> Token\n  Auth --> Audit\n  linkStyle 0 interpolate basis stroke:#1676ce,stroke-width:3px\n  linkStyle 2 interpolate rounded stroke:#7856ce,stroke-dasharray:6 5",
     },
     {
       "Style shortcuts":
         "Use fill, stroke and text with six-digit hex colors. The Style tab can write these settings for you. The theme menu changes the diagram palette.",
+      "How do I style one arrow?":
+        'Open Style → Arrows in the editor, pick a connection and apply your changes. In Kermode, try A -> B "Read" curve rounded radius 16 color #1676ce width 3 pattern dashed head open. Try straight, smooth or step instead of rounded. An option before the next arrow in a chain applies only to the current link.',
+      "How do Mermaid arrows work?":
+        "Mermaid numbers connections from zero. Try the Mermaid arrows example and change linkStyle 2 to linkStyle 1. This uses automatic layout and requires removing any %% @place lines.",
     },
   ],
   [
@@ -47,7 +54,7 @@ const lessons = [
     { Placement: "@Placement", Grid: "@Grid", Automatic: "@Quick start" },
     {
       "Layout options":
-        "layout down, up, left or right chooses a direction. layout grid 3 makes three columns. gap 80 changes spacing. A place instruction overrides the position of one node. Manually positioned arrows travel directly between nodes.",
+        "layout down, up, left or right chooses a direction. layout grid 3 makes three columns. gap 80 changes spacing. A place instruction overrides the position of one node. Try curve rounded to soften the bends between manually placed nodes.",
     },
   ],
   [
@@ -200,6 +207,8 @@ function choose() {
   $(".note p").textContent = tip;
   $("#examples").replaceChildren();
   for (const [name, code] of Object.entries(items)) {
+    if (code.startsWith("@") && !Object.hasOwn(examples, code.slice(1)))
+      continue;
     const button = document.createElement("button");
     button.textContent = name;
     button.onclick = () => {

@@ -229,10 +229,10 @@ internal static class Program
         Asset("/examples/kermode", "kermode.json", "application/json");
         Asset("/bear.png", "kermode-bear.png", "image/png");
         Asset("/guides.png", "guides.png", "image/png");
-        foreach (string name in new[] { "app", "help", "player", "author" })
+        foreach (string name in new[] { "app", "help", "player", "author", "arrows" })
         {
             Asset($"/{name}.js", name + ".js", "text/javascript; charset=utf-8");
-            if (name != "author")
+            if (name is not ("author" or "arrows"))
                 Asset($"/{name}.css", name + ".css", "text/css");
         }
         using var slots = new SemaphoreSlim(4);
