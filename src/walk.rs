@@ -6,12 +6,43 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 type Result<T> = std::result::Result<T, String>;
 
+#[derive(Serialize)]
+pub struct Group {
+    pub id: String,
+    pub label: String,
+    pub kind: &'static str,
+    pub depth: usize,
+    pub collapsed: bool,
+    pub hidden: bool,
+    pub anchor: [f64; 2],
+    pub members: Vec<String>,
+}
 #[derive(Default, Serialize)]
 pub struct Scene {
     pub nodes: BTreeMap<String, [f64; 4]>,
     pub edges: Vec<(String, String, String)>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<Group>,
 }
 impl Scene {
+    fn target(&self, id: &str) -> Result<Option<String>> {
+        if id.is_empty() || self.nodes.contains_key(id) {
+            return Ok(Some(id.into()));
+        }
+        // An explicitly hidden subtree stays hidden even inside a folded parent.
+        let mut folded = None;
+        for g in &self.groups {
+            if (g.hidden || g.collapsed) && (g.id == id || g.members.iter().any(|v| v == id)) {
+                if g.hidden {
+                    return Ok(None);
+                }
+                folded.get_or_insert_with(|| g.id.clone());
+            }
+        }
+        folded
+            .map(Some)
+            .ok_or_else(|| format!("Unknown node '{id}'"))
+    }
     // The Mermaid renderer labels routes before the optional Bloom presentation pass.
     pub fn read_links(&mut self, svg: &str) -> Result<()> {
         let doc = roxmltree::Document::parse(svg).map_err(|e| e.to_string())?;
@@ -456,11 +487,7 @@ impl Compiler<'_> {
         if !tail.is_empty() {
             return Err("Missing action setting value".into());
         }
-        for id in [from, to] {
-            if !id.is_empty() && !self.scene.nodes.contains_key(id) {
-                return Err(format!("Unknown node '{id}'"));
-            }
-        }
+        let targets = (self.scene.target(from)?, self.scene.target(to)?);
         let find = |a: &str, z: &str| {
             self.scene
                 .edges
@@ -477,13 +504,17 @@ impl Compiler<'_> {
             }
         }
         let end = start + s.duration;
+        let (Some(from), Some(to)) = targets else {
+            return Ok(end);
+        };
+        let internal = edge.is_some_and(|i| self.scene.edges[i].2.is_empty());
         self.tour.events.push(Event {
             start,
             end,
-            from: from.into(),
-            to: to.into(),
-            action: action.into(),
-            edge,
+            from,
+            to: if internal { String::new() } else { to },
+            action: if internal { "pulse" } else { action }.into(),
+            edge: if internal { None } else { edge },
             reverse,
             branch: s.branch,
             description: s.description,

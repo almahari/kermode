@@ -23,7 +23,9 @@ place review 100 80
 place publish 390 80
 ```
 
-Use `kermode render process.kmd -o process.svg`. For quick flows, `kermode` followed by a new line with `A -> B -> C` creates three boxes. Use `=>` for dashed edges. Declare box, circle, database, diamond or pill nodes. Define a component before its instances. Use `style ID fill #112233` and `place ID X Y` after a node appears. Colors take six hex digits. Layouts include down, up, left, right and grid N. Use `//` comments. Keep grid and pinned edges clear of other nodes. Use the matching template for non-flow modes.
+Use `kermode render process.kmd -o process.svg`. For quick flows, `kermode` followed by a new line with `A -> B -> C` creates three boxes. Declare box, circle, database, diamond, pill, document, hexagon or subroutine nodes. Use document for a file, hexagon for preparation and subroutine for a reusable process. Both Rust and .NET support solid `->`, dashed `=>`, dotted `-.->`, thick `==>` and two-way `<->` (also `<-->`) links in flows. Try `kermode example --syntax kermode "Shapes and arrows"`. In walkthroughs use `flow A -> B` or `flow B -> A` regardless of the link style. Sequence messages use only `->` and `=>`. Define a component before its instances. Use `style ID fill #112233` and `place ID X Y` after a node appears. Colors take six hex digits. Layouts include down, up, left, right and grid N. Use `//` comments. Use the matching template for non-flow modes.
+
+Preserve existing pins when editing a diagram. Preview dragging writes `place ID X Y` for Kermode or `%% @place ID X Y` for simple Mermaid flowcharts. Update that line in place before any walkthrough. Coordinates are node centers in SVG units, increasing right and down. Remove just the placement to restore automatic layout. Both renderers try to route around obstacles when a node is pinned. Check for overlapping nodes and clipped labels in dense diagrams.
 
 For mixed arrow styles in .NET 8 flows, start with `kermode example --syntax kermode "Mixed arrows"`. Put options after a target and its optional quoted label, before the next arrow. Each link is independent, including links in a chain. Standalone `links #7856ce`, `curve rounded` and `radius 16` lines set diagram defaults. Use `curve auto|straight|smooth|step|rounded`, `radius` (0–200), `color #RRGGBB`, `width` (0.5–10), `pattern solid|dashed|dotted` and `head arrow|open|circle|diamond|none`. Verify the route in a PNG. Aligned nodes may need no bend.
 
@@ -34,6 +36,29 @@ UI -> Auth width 3 -> DB "Read" curve smooth color #1676ce
 Auth -> Token "Allow" curve straight head open
 Auth => Audit "Record" curve rounded radius 16 head diamond
 ```
+
+## Groups and layers
+
+In Rust and .NET, start with `kermode example --syntax kermode "Groups and layers"`. Use top-level layers for tiers, nested groups for boundaries and unique IDs throughout. Declare members before cross-group links. Put closing braces on separate lines.
+
+```text
+kermode flow
+layout down
+layer app "Application" {
+  group identity "Identity" {
+    box auth "Auth"
+    box session "Session"
+  }
+}
+layer data "Storage" {
+  database db "Accounts"
+}
+auth -> session
+auth -> db
+style identity fill #eeeaff stroke #8865dd text #432681
+```
+
+`layout down` stacks bands. `layout right` makes columns. Use `collapse identity` for an overview with external arrows, or `hide data` to omit the layer and its links. Remove the directive to restore it. Apply these after declarations and before walkthroughs. `place app X Y` sets the anchor. Move any explicit descendant pins by the same delta to translate the whole layer. Boundaries fit around members. Inside a walkthrough, target containers with `highlight`, `pulse`, `zoom`, `hide` and `show`. Keep targets in the base diagram for dynamic reveals. Flows inside a folded group pulse its boundary.
 
 ## Mermaid
 

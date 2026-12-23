@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="/help.css" />
     <link rel="icon" href="data:," />
     <script defer src="/player.js"></script>
+    <script defer src="/reference.js"></script>
     <script defer src="/help.js"></script>
   </head>
   <body>
@@ -39,6 +40,21 @@
       </section>
       <div class="course">
         <aside>
+          <a href="#reference" class="reference-link">
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
+              <rect x="2" y="3" width="16" height="14" rx="2" />
+              <path d="M2 8h16M2 12.5h16M8 8v9" />
+            </svg>
+            Quick reference
+          </a>
           <h3>Lessons</h3>
           <nav></nav>
           <div class="progress">
@@ -47,7 +63,7 @@
         </aside>
         <article>
           <small id="count"></small>
-          <h2></h2>
+          <h2 id="lessonTitle"></h2>
           <p id="intro"></p>
           <div id="examples"></div>
           <section class="demo">
@@ -83,7 +99,54 @@
             ><button id="finish">Complete &amp; continue →</button>
           </footer>
         </article>
+        <section id="reference" hidden aria-labelledby="referenceTitle">
+          <small>SYNTAX GUIDE</small>
+          <h2 id="referenceTitle">Quick reference</h2>
+          <p>
+            Find a shape, arrow or command. Copy a complete example to paste
+            into Code.
+          </p>
+          <div class="filters">
+            <input
+              type="search"
+              id="lookup"
+              aria-label="Search syntax"
+              placeholder="Search shapes, arrows, commands…"
+            />
+            <select id="topic" aria-label="Filter by topic">
+              <option value="">All topics</option>
+            </select>
+            <button id="clearLookup">Clear</button>
+          </div>
+          <div class="results">
+            <span id="matches" role="status"></span>
+            <span id="buildNote"></span>
+          </div>
+          <table aria-label="Diagram syntax">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Syntax</th>
+                <th scope="col">Usage</th>
+                <th scope="col">Example</th>
+              </tr>
+            </thead>
+          </table>
+          <p id="noMatch" hidden>
+            No matches. Try a shorter search or clear the filters.
+          </p>
+          <span id="copyStatus" role="status"></span>
+        </section>
       </div>
     </main>
+    <dialog id="manualCopy" aria-labelledby="copyLabel">
+      <form method="dialog">
+        <label id="copyLabel" for="copyText"
+          >Select and copy this example</label
+        >
+        <textarea id="copyText" readonly rows="10"></textarea>
+        <button>Close</button>
+      </form>
+    </dialog>
   </body>
 </html>

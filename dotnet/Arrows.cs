@@ -9,7 +9,8 @@ internal sealed record ArrowStyle(
     string? Color = null,
     double Width = 1.8,
     string Pattern = "solid",
-    string Head = "arrow"
+    string Head = "arrow",
+    bool Both = false
 )
 {
     public ArrowStyle With(string key, string value) =>

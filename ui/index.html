@@ -11,6 +11,7 @@
     <script src="/js-yaml.min.js" defer></script>
     <script src="/importers.js" defer></script>
     <script src="/studio.js" defer></script>
+    <script src="/placement.js" defer></script>
     <script src="/player.js" defer></script>
     <script src="/author.js" defer></script>
     <script src="/arrows.js" defer></script>
@@ -184,13 +185,30 @@
                 <h3>Position</h3>
                 <div class="pair">
                   <label
-                    >X <input type="number" id="x" min="-100000" max="100000"
+                    >X
+                    <input
+                      type="number"
+                      id="x"
+                      min="-100000"
+                      max="100000"
+                      step="any"
                   /></label>
                   <label
-                    >Y <input type="number" id="y" min="-100000" max="100000"
+                    >Y
+                    <input
+                      type="number"
+                      id="y"
+                      min="-100000"
+                      max="100000"
+                      step="any"
                   /></label>
                 </div>
-                <p>Coordinates set the node center. Arrows move with it.</p>
+                <p>
+                  Drag a shape in Preview or enter its center here. Double-click
+                  a shape to edit its label. Hold Shift to lock an axis and Alt
+                  to bypass snapping.
+                </p>
+                <button id="resetPosition" type="button">Reset position</button>
               </div>
               <button id="apply" class="primary">Apply changes</button
               ><button id="reset">Reset node</button>
@@ -273,6 +291,17 @@
           <strong><i data-icon="eye"></i>Preview</strong>
           <span id="live">Live</span>
           <span class="spacer"></span>
+          <button id="unpin" hidden title="Reset selected node position">
+            <i data-icon="unpin"></i>
+          </button>
+          <button
+            id="snapGrid"
+            hidden
+            aria-pressed="false"
+            title="Snap to a 20-unit grid when dragging. Hold Alt to move freely."
+          >
+            <i data-icon="snap"></i><span>Snap</span>
+          </button>
           <div class="drop">
             <button
               id="theme"
@@ -282,6 +311,17 @@
             <section id="themes" class="menu" hidden></section>
           </div>
           <span class="divider"></span>
+          <div id="containerTools" class="drop" hidden>
+            <button
+              id="containers"
+              title="Groups and layers"
+              aria-label="Groups and layers"
+              aria-controls="containerMenu"
+            >
+              <i data-icon="layers"></i>
+            </button>
+            <section id="containerMenu" class="menu" hidden></section>
+          </div>
           <button id="expand" title="Toggle preview only">
             <i data-icon="expand"></i>
           </button>
@@ -328,6 +368,18 @@
       <div id="list"></div>
     </dialog>
     <div id="completion" hidden></div>
+    <dialog id="labelDialog">
+      <form id="labelForm">
+        <h2>Edit label</h2>
+        <label for="nodeLabel" id="labelName">Node label</label>
+        <input id="nodeLabel" required autocomplete="off" />
+        <p role="alert" id="labelError"></p>
+        <div class="row">
+          <button type="button" id="cancelLabel">Cancel</button>
+          <button class="primary">Save label</button>
+        </div>
+      </form>
+    </dialog>
     <div id="wordHelp" hidden></div>
     <dialog id="toolDialog">
       <div class="row">

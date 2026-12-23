@@ -307,6 +307,10 @@ internal static class Mermaid
         }
         var seen = new HashSet<(string, string)>();
         var canvas = new Canvas(line, bg, true);
+        var routing =
+            positions.Count > 0
+                ? new Routing(nodes.Values.Select(n => new Routing.Box(n.Key, n.X, n.Y, n.W, n.H)))
+                : null;
         for (int i = 0; i < scene.Edges.Count; i++)
         {
             var e = scene.Edges[i];
@@ -326,7 +330,17 @@ internal static class Mermaid
                 )
             )
                 return null;
-            var (path, x, y) = Route(a, b, horiz);
+            var (path, x, y, probe) = Route(a, b, horiz, routing != null);
+            if (routing?.Detour(a.Key, b.Key, probe) is { } bypass)
+            {
+                path = "M" + string.Join("L", bypass.Points.Select(p => $"{p[0]} {p[1]}"));
+                foreach (var point in bypass.Points)
+                    canvas.Include(point[0], point[1]);
+                x = bypass.Label[0];
+                y = bypass.Label[1];
+                if (label.Length > 0)
+                    canvas.Include(x, y, label.EnumerateRunes().Count() * 4 + 7, 11);
+            }
             canvas.Edge(a.Key, b.Key, path);
             if (label.Length > 0)
                 canvas.Caption(label, x, y, label.EnumerateRunes().Count() * 4 + 7, b.Fill, b.Ink);
@@ -336,7 +350,12 @@ internal static class Mermaid
         return canvas.Finish(warnings);
     }
 
-    private static (string, double, double) Route(Box a, Box b, bool horizontal)
+    private static (string, double, double, double[][]) Route(
+        Box a,
+        Box b,
+        bool horizontal,
+        bool pinned
+    )
     {
         double x = a.X,
             y = a.Y,
@@ -357,20 +376,65 @@ internal static class Mermaid
         )
         {
             double m = (l + r) / 2;
-            return ($"M{l} {y} C{m} {y} {m} {v} {r} {v}", m, (y + v) / 2);
+            return (
+                $"M{l} {y} C{m} {y} {m} {v} {r} {v}",
+                m,
+                (y + v) / 2,
+                pinned
+                    ? Routing.Probe(
+                        [
+                            [l, y],
+                            [r, v],
+                        ],
+                        true,
+                        "smooth"
+                    )
+                    : []
+            );
         }
         if (a.Shape == "diamond" && (u - l) * sx > 14 && (t - y) * sy > 14)
             return (
                 $"M{l} {y} H{u - 12 * sx} Q{u} {y} {u} {y + 12 * sy} V{t}",
                 (l + u) / 2,
-                y - 16
+                y - 16,
+                pinned
+                    ?
+                    [
+                        [l, y],
+                        [u, y],
+                        [u, t],
+                    ]
+                    : []
             );
         if (Math.Abs(dx) > 30 && (t - s) * sy > 42)
             return (
                 $"M{x} {s} V{mid - sy * 10} Q{x} {mid} {x + sx * 10} {mid} H{u - sx * 10} Q{u} {mid} {u} {mid + sy * 10} V{t}",
                 (x + u) / 2,
-                mid
+                mid,
+                pinned
+                    ?
+                    [
+                        [x, s],
+                        [x, mid],
+                        [u, mid],
+                        [u, t],
+                    ]
+                    : []
             );
-        return ($"M{x} {s} C{x} {mid} {u} {mid} {u} {t}", (x + u) / 2, mid);
+        return (
+            $"M{x} {s} C{x} {mid} {u} {mid} {u} {t}",
+            (x + u) / 2,
+            mid,
+            pinned
+                ? Routing.Probe(
+                    [
+                        [x, s],
+                        [u, t],
+                    ],
+                    false,
+                    "smooth"
+                )
+                : []
+        );
     }
 }

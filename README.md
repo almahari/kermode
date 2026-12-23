@@ -32,11 +32,25 @@ With a Rust toolchain supporting edition 2024, run `cargo run --locked -- serve 
 
 ### Editing diagrams
 
+Open **Help → Quick reference** to search shapes, arrows, layout, walkthroughs and chart syntax in one table. Filter by topic or include `Kermode` or `Mermaid` in your search. **Copy** gives you a complete runnable example. The .NET build also lists its extra Kermode arrow styles.
+
 - In Code, select **+** for another local draft. Each tab retains its own name, theme, source and session undo history. Closing a tab removes its local draft.
 - Use **Tools** or Ctrl+Space to suggest commands and node IDs. Hover over keywords for hints. Select an error to jump to the reported line.
 - Use F2 to rename a node in a flowchart. This updates recognized references, including walkthrough actions, and preserves quoted labels and fenced content. Use F12 to find its definition. Click a node or link in Preview to navigate simple flowcharts. For complex Mermaid syntax check the selected source line before editing.
 - Use Ctrl+F or Command+F to find text, highlight matching nodes, and replace one or all literal matches. Shift+Alt+F formats common flowchart lines and indents walkthrough blocks.
 - **Tools → Fold & navigate** shows collapsible groups, walkthroughs and snippets. Click a line to edit it. Select text and use **Insert snippet** to save a reusable fragment in this browser.
+
+### Move shapes in Preview
+
+In a Kermode flow or a simple Mermaid flowchart, drag a shape to move it. Arrows follow the shape as you drag. Release to update its center in the source with a single undoable edit. Kermode writes `place Auth 320 140` and Mermaid writes `%% @place Auth 320 140`. Both the Rust and .NET apps use those coordinates for playback and exports.
+
+- Click a shape to find its code. Double-click to edit its label while keeping its ID and connections.
+- Align centers using the dashed guides. **Snap** adds a 20-unit grid. Hold **Shift** to move along one axis, **Alt** (Option on Mac) to ignore snapping, or press **Esc** to cancel.
+- Drag empty canvas space to pan. Use **Fit** to bring the whole diagram back into view.
+- Select a pinned shape and click the crossed-out pin in Preview or **Style → Reset position** to restore automatic placement and keep its colors. **Reset node** also clears standalone style overrides.
+- Dragging a walkthrough shape pauses playback. The placement applies to every step and scenario.
+
+The Snap control appears on flowcharts that support manual placement. Connections try to route around intervening shapes when a node is pinned. Leave room between shapes, since crowded or overlapping nodes can still obscure arrows and labels.
 
 ### Import from data or code
 
@@ -119,19 +133,63 @@ style revise fill #ffedd5 stroke #ea580c text #9a3412
 | `layout grid 3` | Place nodes in first-seen order across three columns. |
 | `gap 80` | Set automatic spacing in SVG units, from 10 to 1000. |
 | `box api "Store API"` | Declare an ID and optional label. Other shapes are `pill`, `diamond`, `circle` and `database`. `node` is an alias for `box`. |
+| `document form "Order form"`, `hexagon check "Validate"`, `subroutine pay "Pay"` | Draw a page with a wavy edge, a preparation step or a reusable process. |
 | `component service box fill #e3efff` | Define a reusable named shape with optional colors. Use it as `service api "API"`. |
 | `a -> b "Yes"`, `a => c "No"` | Solid and dashed arrows with optional labels. Chain multiple arrows on one line. |
-| `links #635e71`, `curve rounded`, `radius 16` | Set the default arrow color, route and corner radius on separate lines. |
+| `a -.-> b`, `b ==> c`, `c <-> d` | Dotted, thick and two-way arrows. `<-->` also works for two-way links. |
+| `links #635e71` | Set the default arrow color. The .NET app also accepts `curve rounded` and `radius 16` on separate lines. |
 | `style api fill #ffffff stroke #333333 text #000000` | Override any subset of node colors. The same properties work on declarations and components. |
 | `place api 200 100` | Pin a node center at X and Y, including negative coordinates. |
 
 Use one instruction per line. IDs begin with an ASCII letter or underscore, then allow letters, digits, underscores and hyphens. Labels are single-line double-quoted strings with JSON escapes. Use `//` for comments and six-digit hex colors. Declare components before using them. Apply `style` and `place` after a node first appears. The Style tab writes those instructions. Reset removes the standalone overrides, preserving the declaration.
 
-Kermode flows support up to 500 nodes and 1,000 links. Automatic layout uses the Naiad graph engine with Kermode's own C# parser and SVG drawing code. Grid and manually positioned links use direct lines by default. Check spacing and crossings when overriding the automatic route.
+Kermode flows support up to 500 nodes and 1,000 links. Automatic layout uses the Naiad graph engine with Kermode's own C# parser and SVG drawing code. Grid and manually positioned links start with direct lines. With pinned nodes, the renderer checks for obstacles and tries routes with one or two turns.
+
+### Groups and layers
+
+Open **Templates → Kermode → Groups and layers** for a login diagram, or run `kermode example --syntax kermode "Groups and layers"`. Both Rust and .NET support containers in Kermode flowcharts.
+
+```text
+kermode flow
+layout down
+
+layer app "Application" {
+  group identity "Identity" {
+    box auth "Auth service"
+    box token "Session service"
+  }
+}
+layer data "Storage" {
+  database users "Users"
+}
+auth -> token
+auth -> users
+style data fill #eefbf5 stroke #56ac8b text #165e48
+```
+
+- Use `layer` at the top level. `layout down` stacks horizontal bands and `layout right` creates columns. `up` and `left` reverse the order. Siblings inside each container follow declaration order along the other axis.
+- Nest `group` inside a layer or another group. Give each container and node a unique ID. Put the opening brace on the declaration line and the closing brace on its own line. Declare nodes before connecting across boundaries.
+- Drag a header to move the whole container, including pinned descendants. `place identity 300 180` sets the layout anchor. Explicit child positions stay absolute, and boundaries resize to include them. Double-click a title to rename it.
+- Click the triangle or use **Groups and layers** in Preview. `collapse identity` folds the group and keeps external connections. `hide data` removes the band and its links. The controls update the source before any walkthrough. Remove either line to reverse it.
+- Inside a walkthrough step, `highlight identity`, `pulse app`, `zoom data`, `hide data` and `show data` target whole containers. Playback preserves the layout. An internal flow becomes a pulse when its group is collapsed. A source-level `hide` removes the target for the whole walkthrough.
 
 ### Mix arrow styles
 
-Open **Templates → Kermode → Mixed arrows**. In **Style → Arrows**, select a connection, choose a route and line settings, then click **Apply arrow**. **Reset arrow** restores the diagram defaults and the original `->` or `=>` pattern. Each connection in a chain has its own entry.
+In either app, open **Templates → Kermode → Shapes and arrows** or try this flow.
+
+```text
+kermode
+layout right
+document form "Order form"
+hexagon check "Validate"
+subroutine pay "Take payment"
+database db "Ledger"
+form -.-> check ==> pay <-> db
+```
+
+A two-way arrow is one connection. A walkthrough can use `flow pay -> db` or `flow db -> pay` to choose the direction. The new arrow symbols apply to flowcharts. Sequence messages still use `->` and `=>`. Existing custom components named `document`, `hexagon` or `subroutine` keep their own shape after declaration.
+
+For additional options in .NET 8, open **Templates → Kermode → Mixed arrows**. In **Style → Arrows**, select a connection, choose a route and line settings, then click **Apply arrow**. **Reset arrow** restores the diagram defaults and the original arrow style. Each connection in a chain has its own entry. On two-way links, `head` applies to both ends.
 
 ```text
 kermode flow
@@ -200,7 +258,7 @@ flowchart LR
     %% @place B 390 80
 ```
 
-The Kermode comment `%% @place ID X Y` sets the node center in SVG units, increasing right and down. Other Mermaid readers treat it as a comment. Use simple flowcharts with rectangles, pills, decisions and plain arrows. Arrow endpoints follow moved nodes. Leave space between nodes and check for crossings because explicit placements bypass automatic collision avoidance. Remove a placement line to restore automatic placement. The Style tab's reset button removes the selected node's standalone style and placement lines.
+The Kermode comment `%% @place ID X Y` sets the node center in SVG units, increasing right and down. Other Mermaid readers treat it as a comment. Use simple flowcharts with rectangles, pills, decisions and plain arrows. Move a node in Preview or edit the coordinates directly. Remove its placement line to restore automatic placement.
 
 Advanced flowcharts use native Mermaid layout. Use `TD`, `BT`, `LR` or `RL` for direction, block columns and spaces for grid layouts, or the placement features of the chart type. Use Mermaid theme variables for diagram-wide custom colors, for example
 
@@ -349,7 +407,7 @@ kermode render login.kmd --step 4 -o session.png
 
 ## Coverage and tests
 
-Kermode uses [Naiad 0.2.1](https://crates.io/crates/naiad/0.2.1) with all diagram features and [naiad-raster](https://crates.io/crates/naiad-raster). The [twelve Kermode templates](ui/kermode.json) exercise the new syntax. The [41 runnable Mermaid examples](ui/examples.json) cover the [Mermaid 13.0.0 catalog](https://mermaid.js.org/intro/) including both C4 notations, four railroad syntaxes, JSON, YAML, ZenUML and Info. Coverage is by diagram family. Browser-specific interactions, custom plugin loading and identical output for every Mermaid input are outside the compatibility tests.
+Kermode uses [Naiad 0.2.1](https://crates.io/crates/naiad/0.2.1) with all diagram features and [naiad-raster](https://crates.io/crates/naiad-raster). The [fourteen Kermode templates](ui/kermode.json) exercise the new syntax. The [41 runnable Mermaid examples](ui/examples.json) cover the [Mermaid 13.0.0 catalog](https://mermaid.js.org/intro/) including both C4 notations, four railroad syntaxes, JSON, YAML, ZenUML and Info. Coverage is by diagram family. Browser-specific interactions, custom plugin loading and identical output for every Mermaid input are outside the compatibility tests.
 
 Run `dotnet run --project tests/net8 -c Release` for the offline .NET tests. They render every template in SVG, PNG and JPEG, check both login paths in every theme, and exercise layouts, validation, scheduling, snippets, and walkthrough exports. The [CI workflow](.github/workflows/check.yml) builds, tests and publishes packages for Windows, macOS and Linux.
 
@@ -361,6 +419,9 @@ npx playwright install chromium firefox webkit
 node tests/editor.cjs
 node tests/walkthrough.cjs
 node tests/studio.cjs
+node tests/placement.cjs
+node tests/groups.cjs
+node tests/reference.cjs
 node tests/importers.cjs
 node tests/scenes.cjs
 ```

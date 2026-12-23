@@ -36,15 +36,18 @@ const lessons = [
         'kermode\ncomponent task box fill #dff8ee\npill start "New order"\ntask pack "Pack"\ntask ship "Ship"\nstart -> pack -> ship',
       Colors:
         'kermode\nlayout right\nlinks #7050ee\ncircle ui "App"\ndatabase db "Orders"\nui -> db\nstyle db fill #fff3d8 stroke #dd9525 text #783d00',
+      "Shapes and arrows": "@Shapes and arrows",
       "Mixed arrows": "@Mixed arrows",
       "Mermaid arrows":
         "flowchart LR\n  Auth --> DB\n  Auth --> Token\n  Auth --> Audit\n  linkStyle 0 interpolate basis stroke:#1676ce,stroke-width:3px\n  linkStyle 2 interpolate rounded stroke:#7856ce,stroke-dasharray:6 5",
     },
     {
+      "Which shape and arrow should I use?":
+        "Use document for a file, hexagon for preparation and subroutine for a reusable process. Try -.-> for a dotted line, ==> for a thick arrow and <-> for two-way communication. In a walkthrough, write flow A -> B or flow B -> A to choose the direction.",
       "Style shortcuts":
         "Use fill, stroke and text with six-digit hex colors. The Style tab can write these settings for you. The theme menu changes the diagram palette.",
       "How do I style one arrow?":
-        'Open Style → Arrows in the editor, pick a connection and apply your changes. In Kermode, try A -> B "Read" curve rounded radius 16 color #1676ce width 3 pattern dashed head open. Try straight, smooth or step instead of rounded. An option before the next arrow in a chain applies only to the current link.',
+        'In the .NET app, open Style → Arrows and pick a connection. Try A -> B "Read" curve rounded radius 16 color #1676ce width 3 pattern dashed head open. Options apply to one link in a chain. Both apps support -> for solid arrows, => for dashed arrows and links #1676ce for the default color.',
       "How do Mermaid arrows work?":
         "Mermaid numbers connections from zero. Try the Mermaid arrows example and change linkStyle 2 to linkStyle 1. This uses automatic layout and requires removing any %% @place lines.",
     },
@@ -55,10 +58,23 @@ const lessons = [
     "Move the pieces",
     "Choose a direction, arrange a grid or set the center of each node with place. Coordinates increase to the right and down.",
     "Move Publish by editing its Y coordinate. Leave space for the arrow.",
-    { Placement: "@Placement", Grid: "@Grid", Automatic: "@Quick start" },
     {
+      Placement: "@Placement",
+      Grid: "@Grid",
+      Automatic: "@Quick start",
+      "Groups and layers": "@Groups and layers",
+    },
+    {
+      "Drag shapes in the editor":
+        "Open the example in the editor and drag a shape in Preview. Its position is saved in Code, including in simple Mermaid flows. Click a shape to find its code or double-click to edit its label. Choose Style → Reset position to keep its colors and restore automatic layout.",
+      "Align shapes":
+        "Dashed guides line up centers. Turn on Snap for a 20-unit grid. Hold Shift for horizontal or vertical movement, or Alt (Option on Mac) to move freely. Press Escape to cancel. Leave room for arrows to bend around other shapes.",
+      "Group related shapes":
+        'In Groups and layers, Identity sits inside Application. Open a group with group identity "Identity" { and close it with } on its own line. Drag the header to move the group. Use the triangle to fold it or the Groups and layers menu to hide and restore it.',
+      "Arrange layers":
+        'Use layer web "Presentation" { for a top-level band. Choose layout down for rows or layout right for columns. Style a band with style web fill #eff6ff. In a walkthrough, try highlight identity or zoom web.',
       "Layout options":
-        "layout down, up, left or right chooses a direction. layout grid 3 makes three columns. gap 80 changes spacing. A place instruction overrides the position of one node. Try curve rounded to soften the bends between manually placed nodes.",
+        "layout down, up, left or right chooses a direction. layout grid 3 makes three columns. gap 80 changes spacing. A place instruction overrides the position of one node. In the .NET app, try curve rounded to soften bends.",
     },
   ],
   [
@@ -190,16 +206,22 @@ function update() {
   timer = setTimeout(() => render(v), 130);
 }
 function choose() {
-  index = Math.max(
-    0,
-    lessons.findIndex((l) => l[0] === location.hash.slice(1)),
-  );
+  const reference = location.hash === "#reference";
+  $("#reference").hidden = !reference;
+  $("article").hidden = reference;
+  $(".reference-link").setAttribute("aria-current", reference);
+  const previous = index;
+  if (!reference)
+    index = Math.max(
+      0,
+      lessons.findIndex((l) => l[0] === location.hash.slice(1)),
+    );
   const [, , heading, intro, tip, items, details] = lessons[index];
   $("nav").replaceChildren();
   lessons.forEach(([key, title], i) => {
     const link = document.createElement("a");
     link.href = "#" + key;
-    link.setAttribute("aria-current", index === i);
+    link.setAttribute("aria-current", !reference && index === i);
     const n = document.createElement("span");
     n.textContent = completed.has(key) ? "✓" : i + 1;
     link.classList.toggle("done", completed.has(key));
@@ -208,10 +230,21 @@ function choose() {
   });
   $("progress").value = completed.size;
   $(".progress span").textContent = completed.size + " of 7 complete";
+  if (reference) {
+    player?.pause();
+    if (!$("#reference tbody")) setupReference(examples, mermaid);
+    $(".course").scrollIntoView({ block: "start" });
+    return;
+  }
   $("#count").textContent = "LESSON 0" + (index + 1);
-  $("h2").textContent = heading;
+  $("#lessonTitle").textContent = heading;
   $("#intro").textContent = intro;
   $(".note p").textContent = tip;
+  // Keep practice edits when looking up syntax and returning to the same lesson.
+  if (previous === index && $("#examples button")) {
+    $(".course").scrollIntoView({ block: "start" });
+    return;
+  }
   $("#examples").replaceChildren();
   for (const [name, code] of Object.entries(items)) {
     if (code.startsWith("@") && !Object.hasOwn(examples, code.slice(1)))

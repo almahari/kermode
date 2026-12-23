@@ -242,12 +242,15 @@ pub fn layout(svg: &str, source: &str, positions: &Positions, bloom: bool) -> Op
         up = up.min(n.y - n.h / 2.);
         down = down.max(n.y + n.h / 2.);
     }
-    let (width, height) = (right - left + 40., down - up + 40.);
-    let mut out = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="{} {} {width} {height}" role="img" font-family="Arial, sans-serif" font-size="16" font-weight="600" text-anchor="middle"><defs><marker id="tip" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0 0L10 5L0 10L2 5Z" fill="{line}"/></marker></defs>"#,
-        left - 20.,
-        up - 20.
-    );
+    let boxes: crate::routing::Boxes = if positions.is_empty() {
+        Default::default()
+    } else {
+        nodes
+            .iter()
+            .map(|(&id, n)| (id, crate::routing::Bounds::new(n.x, n.y, n.w, n.h)))
+            .collect()
+    };
+    let mut out = String::new();
     for (from, to, id) in edges {
         let (a, b) = (nodes.get(from)?, nodes.get(to)?);
         let (dx, dy) = (b.x - a.x, b.y - a.y);
@@ -255,7 +258,7 @@ pub fn layout(svg: &str, source: &str, positions: &Positions, bloom: bool) -> Op
         let (x, y, u, v) = (a.x, a.y, b.x, b.y);
         let (s, t) = (y + sy * a.h / 2., v - sy * b.h / 2.);
         let (l, r) = (x + sx * a.w / 2., u - sx * b.w / 2.);
-        let (path, lx, ly) = if dy.abs() < 1.
+        let (mut path, mut lx, mut ly) = if dy.abs() < 1.
             || ((horizontal || dy.abs() < (a.h + b.h) / 2.) && dx.abs() > (a.w + b.w) / 2.)
         {
             let m = (l + r) / 2.;
@@ -288,6 +291,32 @@ pub fn layout(svg: &str, source: &str, positions: &Positions, bloom: bool) -> Op
                 m,
             )
         };
+        if boxes.len() >= 3 {
+            let mut probe = Vec::new();
+            kurbo::flatten(kurbo::BezPath::from_svg(&path).ok()?, 0.75, |el| {
+                if let kurbo::PathEl::LineTo(p) | kurbo::PathEl::MoveTo(p) = el {
+                    probe.push(naiad_core::layout::Point { x: p.x, y: p.y });
+                }
+            });
+            if let Some((points, label)) = crate::routing::detour(&boxes, from, to, &probe) {
+                path.clear();
+                for (i, p) in points.iter().enumerate() {
+                    left = left.min(p.x);
+                    right = right.max(p.x);
+                    up = up.min(p.y);
+                    down = down.max(p.y);
+                    write!(path, "{}{} {}", if i == 0 { "M" } else { "L" }, p.x, p.y).ok()?;
+                }
+                if let Some(text) = labels.get(id) {
+                    let w = text.chars().count() as f64 * 4. + 7.;
+                    left = left.min(label.x - w);
+                    right = right.max(label.x + w);
+                    up = up.min(label.y - 11.);
+                    down = down.max(label.y + 11.);
+                }
+                (lx, ly) = (label.x, label.y);
+            }
+        }
         write!(out,r#"<path d="{path}" fill="none" stroke="{line}" stroke-width="1.8" marker-end="url(#tip)"/>"#).ok()?;
         if let Some(label) = labels.get(id) {
             let w = label.chars().count() as f64 * 8. + 14.;
@@ -321,6 +350,10 @@ pub fn layout(svg: &str, source: &str, positions: &Positions, bloom: bool) -> Op
         )
         .ok()?;
     }
-    out.push_str("</svg>");
-    Some(out)
+    let (width, height) = (right - left + 40., down - up + 40.);
+    Some(format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="{} {} {width} {height}" role="img" font-family="Arial, sans-serif" font-size="16" font-weight="600" text-anchor="middle"><defs><marker id="tip" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0 0L10 5L0 10L2 5Z" fill="{line}"/></marker></defs>{out}</svg>"#,
+        left - 20.,
+        up - 20.
+    ))
 }

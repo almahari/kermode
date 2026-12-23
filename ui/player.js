@@ -1,3 +1,34 @@
+function passiveSvg(markup) {
+  const ns = "http://www.w3.org/2000/svg";
+  // Only import passive geometry and text, never scripts, links or CSS from the diagram.
+  const allowed = new Set(
+    "svg g rect path polygon polyline line circle ellipse text tspan defs marker clipPath title desc".split(
+      " ",
+    ),
+  );
+  const attrs = new Set(
+    "id class data-id data-kind data-owner d points x y x1 y1 x2 y2 cx cy width height r rx ry fill stroke opacity transform fill-opacity stroke-opacity stroke-width stroke-dasharray stroke-linecap stroke-linejoin viewBox marker-start marker-end markerWidth markerHeight refX refY orient markerUnits font-family font-size font-weight font-style text-anchor dominant-baseline dx dy clip-path".split(
+      " ",
+    ),
+  );
+  function clone(n) {
+    if (n.nodeType === 3) return document.createTextNode(n.data);
+    if (!allowed.has(n.localName)) return document.createTextNode("");
+    const el = document.createElementNS(ns, n.localName);
+    for (const a of n.attributes)
+      if (
+        attrs.has(a.name) &&
+        (!/url\s*\(/i.test(a.value) || /^url\(#[\w-]+\)$/.test(a.value))
+      )
+        el.setAttribute(a.name, a.value);
+    for (const child of n.childNodes) el.append(clone(child));
+    return el;
+  }
+  return clone(
+    new DOMParser().parseFromString(markup, "image/svg+xml").documentElement,
+  );
+}
+
 // Shared by the editor, guide and standalone HTML. Time is always absolute.
 // Re-evaluating visibility and active actions makes backwards seeks deterministic.
 function createPlayer(root, data, initial = 0, onChange = () => {}) {
@@ -22,36 +53,12 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
   data.tours.forEach((t, i) => scenario.add(new Option(t.name, i)));
   stage.style.backgroundColor = data.background || "";
   const ns = "http://www.w3.org/2000/svg";
-  // Only import passive geometry and text, never scripts, links or CSS from the diagram.
-  const allowed = new Set(
-    "svg g rect path polygon polyline line circle ellipse text tspan defs marker clipPath title desc".split(
-      " ",
-    ),
-  );
-  const attrs = new Set(
-    "id class data-id d points x y x1 y1 x2 y2 cx cy width height r rx ry fill stroke opacity transform fill-opacity stroke-opacity stroke-width stroke-dasharray stroke-linecap stroke-linejoin viewBox marker-start marker-end markerWidth markerHeight refX refY orient markerUnits font-family font-size font-weight font-style text-anchor dominant-baseline dx dy clip-path".split(
-      " ",
-    ),
-  );
-  function clone(n) {
-    if (n.nodeType === 3) return document.createTextNode(n.data);
-    if (!allowed.has(n.localName)) return document.createTextNode("");
-    const el = document.createElementNS(ns, n.localName);
-    for (const a of n.attributes)
-      if (
-        attrs.has(a.name) &&
-        (!/url\s*\(/i.test(a.value) || /^url\(#[\w-]+\)$/.test(a.value))
-      )
-        el.setAttribute(a.name, a.value);
-    for (const child of n.childNodes) el.append(clone(child));
-    return el;
-  }
-  const svg = clone(
-    new DOMParser().parseFromString(data.svg, "image/svg+xml").documentElement,
-  );
+  const svg = passiveSvg(data.svg);
   stage.append(svg);
   const original = svg.getAttribute("viewBox"),
     box = original.split(/\s+/).map(Number);
+  const groups = data.scene.groups || [],
+    owned = [...svg.querySelectorAll("g[data-owner]")];
   const nodes = [...svg.querySelectorAll("g[data-id]")].filter((g) =>
     Object.hasOwn(data.scene.nodes, g.dataset.id),
   );
@@ -175,8 +182,13 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
       if (e.action === "hide") hidden.add(e.from);
       if (e.action === "show") hidden.delete(e.from);
     }
+    for (const wrapper of owned)
+      wrapper.style.display = hidden.has(wrapper.dataset.owner) ? "none" : "";
+    for (const g of groups)
+      if (hidden.has(g.id)) for (const id of g.members) hidden.add(id);
     svg.setAttribute("viewBox", original);
     for (const e of active) {
+      if (hidden.has(e.from) || hidden.has(e.to)) continue;
       const progress = (at - e.start) / (e.end - e.start);
       const color = e.color;
       const ring = (id) => {
@@ -232,6 +244,10 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
         scenes.packet(make, p, color);
       }
     }
+    for (const g of groups)
+      if (lit.has(g.id)) for (const id of g.members) lit.add(id);
+    for (const g of groups)
+      if (g.members.some((id) => lit.has(id))) lit.add(g.id);
     for (const n of nodes) {
       const id = n.dataset.id;
       n.style.opacity = hidden.has(id)

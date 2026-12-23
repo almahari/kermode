@@ -234,10 +234,12 @@ internal static class Program
             {
                 "app",
                 "help",
+                "reference",
                 "player",
                 "author",
                 "arrows",
                 "studio",
+                "placement",
                 "importers",
                 "js-yaml.min",
             }

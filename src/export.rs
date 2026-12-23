@@ -325,6 +325,8 @@ impl<'a> Board<'a> {
             }
         }
         write!(svg, "<g{content}>{}</g>", self.base).unwrap();
+        let mut hides = Vec::new();
+        let groups = &self.d.scene.groups;
         for (i, e) in self.t.events.iter().enumerate() {
             let end = if e.action == "hide" {
                 self.t.events[i + 1..]
@@ -334,7 +336,11 @@ impl<'a> Board<'a> {
             } else {
                 e.end
             };
-            if now.is_some_and(|t| t < e.start || t >= end) {
+            if end <= e.start || now.is_some_and(|t| t < e.start || t >= end) {
+                continue;
+            }
+            if e.action == "hide" && groups.iter().any(|g| g.id == e.from) {
+                hides.push((&e.from, e.start, end));
                 continue;
             }
             let color = &e.color;
@@ -396,7 +402,31 @@ impl<'a> Board<'a> {
                 )
                 .unwrap()
             }
-            svg.push_str(&timed(&marks, e.start, end, now))
+            // Keep overlays under the same visibility controls as their targets.
+            let mut depth = 0;
+            for group in groups {
+                if [&e.from, &e.to]
+                    .iter()
+                    .any(|id| group.id == **id || group.members.contains(id))
+                {
+                    write!(svg, r#"<g data-owner="{}">"#, group.id).unwrap();
+                    depth += 1;
+                }
+            }
+            svg.push_str(&timed(&marks, e.start, end, now));
+            svg.push_str(&"</g>".repeat(depth));
+        }
+        for (id, start, end) in hides {
+            let tag = format!(r#"<g data-owner="{id}">"#);
+            let hidden = if now.is_some() {
+                r#"<g opacity="0">"#.to_owned()
+            } else {
+                format!(
+                    r#"{tag}<set attributeName="opacity" to="0" begin="{start}ms" dur="{}ms"/>"#,
+                    end - start
+                )
+            };
+            svg = svg.replace(&tag, &hidden);
         }
         write!(svg,r##"</g></g><g transform="translate(0,{})"><rect width="{w}" height="{footer}" fill="#f4f2ff"/>"##,h+24.).unwrap();
         for (i, s) in self.t.steps.iter().enumerate() {

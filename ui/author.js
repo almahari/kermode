@@ -320,14 +320,19 @@ function editStep(tour, i) {
   }
   $("actions").value = actionCode.join("\n");
   const ids = Object.keys(latest.scene.nodes);
-  const edges = latest.scene.edges;
+  const edges = latest.scene.edges.filter(([, , path]) => path);
+  // Retain original flow names when an endpoint is inside a folded group.
+  const endpoints = new Set(edges.flatMap(([a, b]) => [a, b]));
+  const flowIds = [...new Set([...ids, ...endpoints])].filter((id) =>
+    endpoints.has(id),
+  );
   const select = (key, values) =>
     $(key).replaceChildren(...values.map((v) => new Option(v, v)));
   function destinations() {
     const id = $("from").value;
     select(
       "to",
-      ids.filter((v) =>
+      flowIds.filter((v) =>
         edges.some(([a, b]) => (a === id && b === v) || (a === v && b === id)),
       ),
     );
@@ -337,12 +342,7 @@ function editStep(tour, i) {
     const op = $("action").value;
     $("from").hidden = op === "delay" || op === "wait";
     $("to").hidden = op !== "flow";
-    select(
-      "from",
-      op === "flow"
-        ? ids.filter((v) => edges.some(([a, b]) => a === v || b === v))
-        : ids,
-    );
+    select("from", op === "flow" ? flowIds : ids);
     destinations();
   };
   $("from").onchange = destinations;

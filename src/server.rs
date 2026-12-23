@@ -54,6 +54,10 @@ fn handle(req: &mut Request, host: &str) -> Result<(&'static str, Vec<u8>), Stri
             "text/javascript; charset=utf-8",
             include_bytes!("../ui/help.js").to_vec(),
         )),
+        (&Method::Get, "/reference.js") => Ok((
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/reference.js").to_vec(),
+        )),
         (&Method::Get, "/help.css") => Ok(("text/css", include_bytes!("../ui/help.css").to_vec())),
         (&Method::Get, "/bear.png") => Ok((
             "image/png",
@@ -78,6 +82,10 @@ fn handle(req: &mut Request, host: &str) -> Result<(&'static str, Vec<u8>), Stri
         (&Method::Get, "/studio.js") => Ok((
             "text/javascript; charset=utf-8",
             include_bytes!("../ui/studio.js").to_vec(),
+        )),
+        (&Method::Get, "/placement.js") => Ok((
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/placement.js").to_vec(),
         )),
         (&Method::Get, "/studio.css") => {
             Ok(("text/css", include_bytes!("../ui/studio.css").to_vec()))

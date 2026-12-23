@@ -184,11 +184,19 @@ function setupStudio() {
       return { i, line, raw, inTour, code };
     });
   }
+  function declaredNames(scene) {
+    const names = new Set(Object.keys(scene?.nodes || {}));
+    for (const g of scene?.groups || []) {
+      names.add(g.id);
+      for (const member of g.members) names.add(member);
+    }
+    return names;
+  }
   function references() {
     const native = isNative(),
       refs = [],
       edges = [];
-    const names = new Set(Object.keys(current?.scene.nodes || {}));
+    const names = declaredNames(current?.scene);
     let offset = 0;
     for (const { line, code, inTour, i } of lines()) {
       if (!code) {
@@ -202,7 +210,7 @@ function setupStudio() {
         clean = clean.replace(/\/\/.*|%%.*/, "");
         const tokens = [
           ...clean.matchAll(
-            /-->|==>|-\.->|->|=>|[A-Za-z_](?:[A-Za-z0-9_]|-(?![-.=>]))*/g,
+            /<--?>|-->|==>|-\.->|->|=>|[A-Za-z_](?:[A-Za-z0-9_]|-(?![-.=>]))*/g,
           ),
         ];
         function add(t, definition = false) {
@@ -236,7 +244,16 @@ function setupStudio() {
           if (inTour) {
             if (["pulse", "show", "hide", "highlight", "zoom"].includes(first))
               add(tokens[1]);
-          } else if (["style", "place", "actor", "participant"].includes(first))
+          } else if (
+            [
+              "style",
+              "place",
+              "actor",
+              "participant",
+              "hide",
+              "collapse",
+            ].includes(first)
+          )
             add(tokens[1]);
           else if (
             native &&
@@ -298,10 +315,11 @@ function setupStudio() {
         for (const r of matches.reverse())
           updated = updated.slice(0, r.start) + name + updated.slice(r.end);
         const data = await (await request(undefined, updated)).json();
+        const renamed = declaredNames(data.scene);
         if (
-          !Object.hasOwn(data.scene.nodes, name) ||
-          Object.hasOwn(data.scene.nodes, old) ||
-          Object.keys(data.scene.nodes).length !== names.size
+          !renamed.has(name) ||
+          renamed.has(old) ||
+          renamed.size !== names.size
         )
           throw Error(
             "Could not rename all references safely. Use Find to inspect them.",
@@ -401,15 +419,24 @@ function setupStudio() {
           );
           return (native ? "" : "%% ") + "  ".repeat(start) + raw;
         }
-        if (native)
-          return line
-            .trim()
-            .split(/("(?:\\.|[^"\\])*"|\/\/.*)/)
-            .map((chunk, k) =>
-              k % 2 ? chunk : chunk.replace(/\s*(->|=>)\s*/g, " $1 "),
-            )
-            .join("")
-            .trimEnd();
+        if (native) {
+          if (text.trim() === "}") level = Math.max(0, level - 1);
+          const indent = "  ".repeat(level);
+          if (/^(group|layer)\s.*\{\s*$/.test(text)) level++;
+          return (
+            indent +
+            line
+              .trim()
+              .split(/("(?:\\.|[^"\\])*"|\/\/.*)/)
+              .map((chunk, k) =>
+                k % 2
+                  ? chunk
+                  : chunk.replace(/\s*(<--?>|-\.->|==>|->|=>)\s*/g, " $1 "),
+              )
+              .join("")
+              .trimEnd()
+          );
+        }
         if (/^end\b/.test(raw)) level = Math.max(0, level - 1);
         const out = "  ".repeat(i === 0 ? 0 : 1 + level) + line.trim();
         if (/^subgraph\b/.test(raw)) level++;
@@ -439,7 +466,7 @@ function setupStudio() {
       if (!raw) continue;
       const opening = code
         ? !literal
-        : /^(?:walkthrough|step|parallel|branch|repeat|background)\b.*\{\s*$|^(subgraph|loop|alt|opt|par)\s|^class\s+\w+\s*\{$/.test(
+        : /^(?:group|layer|walkthrough|step|parallel|branch|repeat|background)\b.*\{\s*$|^(subgraph|loop|alt|opt|par)\s|^class\s+\w+\s*\{$/.test(
             raw,
           );
       if (opening) {
@@ -482,9 +509,18 @@ function setupStudio() {
     pill: 'pill ID "Label" creates a start or end node.',
     diamond: "Declare a decision node with an ID and quoted label.",
     database: "Draw a data store.",
+    document: "Use a wavy-bottom page for a form, file or report.",
+    hexagon: "Mark a preparation or validation step.",
+    subroutine: "Show a reusable process with double side bars.",
     circle: "Draw a circular node.",
     place: "place ID X Y sets a node’s center.",
     style: "style ID fill #RRGGBB stroke #RRGGBB text #RRGGBB",
+    group:
+      'group ID "Label" { opens a boundary around nodes. Close with } on its own line.',
+    layer:
+      'layer ID "Label" { starts a top-level band. Use layout right for columns.',
+    collapse: "collapse ID folds a group or layer, keeping external arrows.",
+    hide: "Hide a container or hide a target during a walkthrough.",
     component: "Define a reusable node shape and colors.",
     gap: "Space between nodes in SVG units.",
     links: "Set the default arrow color with a six-digit hex value.",
@@ -510,8 +546,13 @@ function setupStudio() {
       ? {
           Decision:
             'diamond check "Ready?"\ncheck -> Yes "Allow"\ncheck => No "Deny"',
+          Group:
+            'group services "Services" {\n  box api "API"\n  box auth "Auth"\n}\napi -> auth',
+          Layer: 'layer data "Storage" {\n  database db "Records"\n}',
           Component:
             'component service box fill #e3efff stroke #5797ef\nservice API "API service"',
+          "Shapes and arrows":
+            'document form "Order"\nhexagon check "Validate"\nsubroutine save "Save"\nform -.-> check ==> save <-> db',
           Database: 'database db "Records"\nAPI -> db "Read"',
         }
       : {
@@ -631,7 +672,7 @@ function setupStudio() {
     const list = inTour
       ? "walkthrough step description flow pulse duration wait parallel branch delay color show hide highlight zoom background repeat"
       : isNative()
-        ? "layout down up left right grid box pill database diamond circle style place component gap links fill stroke text walkthrough actor title " +
+        ? "layout down up left right grid group layer collapse hide box node pill database diamond circle document hexagon subroutine style place component gap links fill stroke text walkthrough actor title " +
           (nativeExamples?.["Mixed arrows"]
             ? "curve rounded smooth straight step radius head pattern width color"
             : "")
@@ -797,7 +838,7 @@ function setupStudio() {
   }
   function rendered(svg) {
     current = latest;
-    const { edges } = references();
+    const { edges, refs } = references();
     map.setAttribute("viewBox", svg.getAttribute("viewBox"));
     function target(tag, attrs, fn) {
       const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -809,6 +850,7 @@ function setupStudio() {
     }
     const paths = new Map();
     latest.scene.edges.forEach(([a, b, d], i) => {
+      if (!d) return;
       const line = latest.arrows?.[i]?.line - 1;
       const at = Number.isInteger(line) ? line : edges[i];
       if (at == null) return;
@@ -818,13 +860,14 @@ function setupStudio() {
     });
     const labels = new Map(nodes.map((n) => [n.dataset.id, n.textContent]));
     for (const [name, [x, y, w, h]] of Object.entries(latest.scene.nodes)) {
+      const frame = latest.scene.groups?.find((g) => g.id === name);
       const rect = target(
         "rect",
         {
           x: x - w / 2,
           y: y - h / 2,
           width: w,
-          height: h,
+          height: frame && !frame.collapsed ? 36 : h,
           rx: 8,
           "aria-label": name,
         },
@@ -835,15 +878,36 @@ function setupStudio() {
         " " +
         (labels.get(name) || "")
       ).toLowerCase();
+      rect.dataset.node = name;
+      if (frame) {
+        const toggle = target(
+          "rect",
+          {
+            x: x - w / 2 + 4,
+            y: y - h / 2 + (frame.collapsed ? h / 2 - 13 : 6),
+            width: 24,
+            height: 26,
+            rx: 6,
+            class: "foldFrame",
+            "aria-label":
+              (frame.collapsed ? "Expand " : "Collapse ") + frame.label,
+          },
+          () => placement.toggle(name, "collapse"),
+        );
+        map.prepend(rect, toggle);
+      }
     }
     const stage = $("player").querySelector(".stage");
     if (stage)
       stage.onclick = (e) => {
         const g = e.target.closest("g[data-id]");
-        if (g && Object.hasOwn(latest.scene.nodes, g.dataset.id))
+        if (g?.dataset.kind && e.target.localName === "path")
+          placement.toggle(g.dataset.id, "collapse");
+        else if (g && Object.hasOwn(latest.scene.nodes, g.dataset.id))
           locate(g.dataset.id);
         else paths.get(e.target.getAttribute("d"))?.();
       };
+    placement.mount(map, stage, refs, labels);
     mark();
   }
   return { mode, restore, open, save, align, changed, error, rendered };

@@ -111,10 +111,123 @@ foreach (var catalog in catalogs)
             );
     }
 }
-Check(total == 53, "catalog coverage");
+Check(total == 55, "catalog coverage");
 Console.WriteLine(
     $"Rendered {total} templates to SVG, PNG and JPEG and checked login in all {Renderer.Themes.Length} themes."
 );
+
+foreach (
+    var source in new[]
+    {
+        "kermode\nA -> B \"via\"\nbox C\nplace A 0 0\nplace B 500 0\nplace C 250 0",
+        "flowchart LR\nA -->|via| B\nC[block]\n%% @place A 0 0\n%% @place B 500 0\n%% @place C 250 0",
+    }
+)
+{
+    var drawing = Renderer.Draw(source, "bloom");
+    string path = drawing.Scene.Edges.Single()[2];
+    Check(
+        path.Count(c => c == 'L') == 3 && drawing.Svg.Contains(path) && drawing.Svg.Contains("via"),
+        "route around pinned node"
+    );
+    var clear = Renderer.Draw(source.Replace("250 0", "250 200"), "bloom");
+    Check(clear.Scene.Edges.Single()[2].Count(c => c == 'L') < 2, "clear route");
+}
+
+string grouped = catalogs[1]["Groups and layers"];
+var bands = Renderer.Draw(grouped, "bloom").Scene;
+Check(bands.Groups.Count == 4 && bands.Groups[2].Depth == 1, "nested group");
+Check(
+    bands.Nodes["web"][2] == bands.Nodes["storage"][2]
+        && bands.Nodes["storage"][1] > bands.Nodes["services"][1],
+    "horizontal layers"
+);
+var columns = Renderer.Draw(grouped.Replace("layout down", "layout right"), "dark").Scene;
+Check(
+    columns.Nodes["web"][3] == columns.Nodes["storage"][3]
+        && columns.Nodes["storage"][0] > columns.Nodes["services"][0],
+    "vertical layers"
+);
+string fold = grouped + "\ncollapse services\n";
+const string groupTour =
+    "walkthrough \"Access\" {\nstep 1 {\nflow ui -> auth\nflow auth -> token\n}\n}";
+var folded = Renderer.Draw(fold + groupTour, "bloom");
+Check(
+    !folded.Scene.Nodes.ContainsKey("auth")
+        && folded.Scene.Edges[0][1] == "auth"
+        && folded.Scene.Edges[0][2].Length > 0
+        && folded.Scene.Edges[1][2] == "",
+    "folded arrows"
+);
+Check(
+    folded.Tours[0].Events[0].To == "services" && folded.Tours[0].Events[1].Action == "pulse",
+    "folded actions"
+);
+var hidden = Renderer.Draw(fold + "hide identity\n" + groupTour, "bloom");
+Check(
+    hidden.Scene.Edges.All(e => e[2] == "")
+        && hidden.Tours[0].Events.Count == 0
+        && hidden.Tours[0].Duration == folded.Tours[0].Duration,
+    "hidden subtree"
+);
+foreach (
+    string body in new[]
+    {
+        "group g {",
+        "}",
+        "group g {\nlayer x {\n}\n}",
+        "box g\ncollapse g",
+        "box g\ngroup g {\n}",
+    }
+)
+    Reject(() => Renderer.Draw("kermode\n" + body, "bloom"), "Line ");
+var symbols = Renderer.Draw(
+    """
+    kermode
+    component page document
+    page A "Order"
+    hexagon B
+    subroutine C
+    A-.->B "==>"==>C<->D head open // <--> stays in the comment
+    place A 0 0
+    place B 0 180
+    place C 220 340
+    place D 420 300
+    walkthrough "Demo" {
+      step 1 { flow D -> C }
+    }
+    """,
+    "bloom"
+);
+Check(
+    symbols.Scene.Nodes["A"][3] == 64
+        && symbols.Scene.Nodes["B"][3] == 60
+        && symbols.Scene.Nodes["C"][3] == 54,
+    "native shape bounds"
+);
+Check(symbols.Scene.Edges[0][2].StartsWith("M0 26"), "document port");
+Check(
+    symbols.Arrows
+        is [
+            { Style.Pattern: "dotted", Label: "==>" },
+            { Style.Width: 4 },
+            { Style.Both: true, Style.Head: "open" },
+        ],
+    "chained arrows"
+);
+Check(
+    symbols.Svg.Contains("marker-start=")
+        && symbols.Svg.Contains("auto-start-reverse")
+        && symbols.Tours[0].Events[0].Reverse,
+    "two-way playback"
+);
+var legacy = Renderer.Draw("kermode\ncomponent document circle\ndocument A\nA<-->B", "dark");
+Check(
+    legacy.Svg.Contains("<circle") && legacy.Svg.Contains("marker-start"),
+    "existing component names and two-way alias"
+);
+foreach (var invalid in new[] { "A -.->", "A ==>", "A <->" })
+    Reject(() => Renderer.Draw("kermode\n" + invalid, "bloom"), "Line 2");
 
 const string mixed = """
     kermode flow

@@ -4,6 +4,22 @@ internal sealed class Scene
 {
     public Dictionary<string, double[]> Nodes { get; } = [];
     public List<string[]> Edges { get; } = [];
+    public List<GroupInfo> Groups { get; } = [];
+
+    public string? Target(string id)
+    {
+        if (id.Length == 0 || Nodes.ContainsKey(id))
+            return id;
+        string? folded = null;
+        foreach (var g in Groups)
+            if ((g.Hidden || g.Collapsed) && (g.Id == id || g.Members.Contains(id)))
+            {
+                if (g.Hidden)
+                    return null;
+                folded ??= g.Id;
+            }
+        return folded ?? throw Error($"Unknown node '{id}'");
+    }
 }
 
 internal sealed record Drawing(
@@ -119,7 +135,61 @@ internal sealed class Canvas(string line, string? background, bool mermaid)
         bottom = Math.Max(bottom, y + dy);
     }
 
-    public void Edge(string a, string b, string path, ArrowStyle? style = null)
+    private static string Wrap(string svg, string[]? owners)
+    {
+        if (owners == null || owners.Length == 0)
+            return svg;
+        return string.Concat(owners.Select(key => $"<g data-owner=\"{key}\">"))
+            + svg
+            + string.Concat(Enumerable.Repeat("</g>", owners.Length));
+    }
+
+    public void Frame(
+        string key,
+        string label,
+        double[] center,
+        double width,
+        double height,
+        bool layer,
+        bool collapsed,
+        string? fill,
+        string? stroke,
+        string? text,
+        string[] owners
+    )
+    {
+        double x = center[0],
+            y = center[1],
+            w = width / 2,
+            h = height / 2;
+        Include(x, y, w, h);
+        Scene.Nodes[key] = [x, y, width, height];
+        var colors =
+            background != null ? ("#28283f", "#918bc0", "#eeeaff")
+            : layer ? ("#eff6ff", "#7aa7de", "#244c86")
+            : ("#f5f2ff", "#a797e0", "#543a99");
+        fill ??= colors.Item1;
+        stroke ??= colors.Item2;
+        text ??= colors.Item3;
+        var dash = layer || collapsed ? "" : " stroke-dasharray=\"7 4\"";
+        string kind = layer ? "layer" : "group";
+        double labelY = collapsed ? 5 : 24 - h;
+        string icon = collapsed ? "M0 -5L6 0L0 5Z" : "M0 -3L8 -3L4 3Z";
+        edges.Append(
+            Wrap(
+                $"<g data-id=\"{key}\" data-kind=\"{kind}\" transform=\"translate({x},{y})\"><rect x=\"{-w}\" y=\"{-h}\" width=\"{width}\" height=\"{height}\" rx=\"14\" fill=\"{fill}\" stroke=\"{stroke}\" stroke-width=\"1.6\"{dash}/><path transform=\"translate({14 - w},{labelY - 5})\" fill=\"{text}\" d=\"{icon}\"/><text text-anchor=\"start\" x=\"{30 - w}\" y=\"{labelY}\" font-size=\"15\" fill=\"{text}\">{Escape(label)}</text></g>",
+                owners
+            )
+        );
+    }
+
+    public void Edge(
+        string a,
+        string b,
+        string path,
+        ArrowStyle? style = null,
+        string[]? owners = null
+    )
     {
         Scene.Edges.Add([a, b, path]);
         if (mermaid)
@@ -142,7 +212,7 @@ internal sealed class Canvas(string line, string? background, bool mermaid)
         string end = style.Head == "none" ? "" : " marker-end=\"url(#arrow)\"";
         if (
             style.Head != "none"
-            && (style.Head != "arrow" || style.Color != line || style.Width > 2)
+            && (style.Head != "arrow" || style.Color != line || style.Width > 2 || style.Both)
         )
         {
             string id = $"arrow{Scene.Edges.Count}";
@@ -155,23 +225,40 @@ internal sealed class Canvas(string line, string? background, bool mermaid)
                 _ => $"<path d=\"M0 0L10 5L0 10L2 5Z\" fill=\"{color}\"/>",
             };
             double size = Math.Max(10, 6 + style.Width * 2);
+            string orient = style.Both ? "auto-start-reverse" : "auto";
             markers.Append(
-                $"<marker id=\"{id}\" viewBox=\"0 0 10 10\" markerUnits=\"userSpaceOnUse\" markerWidth=\"{size}\" markerHeight=\"{size}\" refX=\"9\" refY=\"5\" orient=\"auto\">{shape}</marker>"
+                $"<marker id=\"{id}\" viewBox=\"0 0 10 10\" markerUnits=\"userSpaceOnUse\" markerWidth=\"{size}\" markerHeight=\"{size}\" refX=\"9\" refY=\"5\" orient=\"{orient}\">{shape}</marker>"
             );
             end = $" marker-end=\"url(#{id})\"";
+            if (style.Both)
+                end += $" marker-start=\"url(#{id})\"";
         }
         edges.Append(
-            $"<path d=\"{path}\" stroke=\"{color}\"{dash} fill=\"none\" stroke-width=\"{style.Width}\" stroke-linejoin=\"round\"{end}/>"
+            Wrap(
+                $"<path d=\"{path}\" stroke=\"{color}\"{dash} fill=\"none\" stroke-width=\"{style.Width}\" stroke-linejoin=\"round\"{end}/>",
+                owners
+            )
         );
     }
 
-    public void Caption(string text, double x, double y, double w, string fill, string ink)
+    public void Caption(
+        string text,
+        double x,
+        double y,
+        double w,
+        string fill,
+        string ink,
+        string[]? owners = null
+    )
     {
         if (!mermaid)
             Include(x, y, w, 13);
         var h = mermaid ? 11 : 12;
         (mermaid ? edges : labels).Append(
-            $"<g transform=\"translate({x},{y})\"><rect x=\"{-w}\" y=\"{-h}\" width=\"{2 * w}\" height=\"{2 * h}\" rx=\"6\" fill=\"{Escape(fill)}\"/><text y=\"5\" font-size=\"14\" fill=\"{Escape(ink)}\">{Escape(text)}</text></g>"
+            Wrap(
+                $"<g transform=\"translate({x},{y})\"><rect x=\"{-w}\" y=\"{-h}\" width=\"{2 * w}\" height=\"{2 * h}\" rx=\"6\" fill=\"{Escape(fill)}\"/><text y=\"5\" font-size=\"14\" fill=\"{Escape(ink)}\">{Escape(text)}</text></g>",
+                owners
+            )
         );
     }
 
@@ -185,37 +272,48 @@ internal sealed class Canvas(string line, string? background, bool mermaid)
         double height,
         string fill,
         string stroke,
-        string ink
+        string ink,
+        string[]? owners = null
     )
     {
         double w = width / 2,
             h = height / 2;
         Include(x, y, w, h);
         Scene.Nodes[id] = [x, y, width, height];
+        var node = new StringBuilder();
         var join = mermaid ? "" : " stroke-linejoin=\"round\"";
-        nodes.Append(
+        node.Append(
             $"<g data-id=\"{Escape(id)}\" transform=\"translate({x},{y})\" fill=\"{Escape(fill)}\" stroke=\"{Escape(stroke)}\" stroke-width=\"1.8\"{join}>"
         );
-        nodes.Append(
+        node.Append(
             shape switch
             {
                 "circle" => $"<circle r=\"{w}\"/>",
                 "diamond" when mermaid =>
                     $"<path stroke-linejoin=\"round\" d=\"M0 -{h} L{w} 0 L0 {h} L-{w} 0Z\"/>",
                 "diamond" => $"<path d=\"M0 -{h}L{w} 0L0 {h}L-{w} 0Z\"/>",
+                "document" =>
+                    $"<path d=\"M-{w} -32 H{w} V26 Q{w / 2} 14 0 26 Q{-w / 2} 38 -{w} 26 Z\"/>",
+                "hexagon" =>
+                    $"<path d=\"M-{w} 0 L-{w - 18} -{h} H{w - 18} L{w} 0 L{w - 18} {h} H-{w - 18} Z\"/>",
+                "subroutine" =>
+                    $"<path d=\"M-{w} -{h} H{w} V{h} H-{w} Z M-{w - 11} -{h} V{h} M{w - 11} -{h} V{h}\"/>",
                 "database" =>
                     $"<path d=\"M-{w} -28 A{w} 10 0 0 1 {w} -28 V28 A{w} 10 0 0 1 -{w} 28 Z M-{w} -28 A{w} 10 0 0 0 {w} -28\"/>",
                 _ =>
                     $"<rect x=\"-{w}\" y=\"-{h}\" width=\"{width}\" height=\"{height}\" rx=\"{(shape == "pill" ? h : 10)}\"/>",
             }
         );
-        nodes.Append(
+        node.Append(
             $"<text y=\"5.5\" fill=\"{Escape(ink)}\" stroke=\"none\">{Escape(label)}</text></g>"
         );
+        nodes.Append(Wrap(node.ToString(), owners));
     }
 
     public Drawing Finish(string[] warnings)
     {
+        if (!double.IsFinite(left))
+            Include(0, 0, 100, 40);
         int pad = mermaid ? 20 : 24;
         double x = left - pad,
             y = top - pad,

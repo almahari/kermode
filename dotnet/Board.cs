@@ -240,6 +240,8 @@ internal sealed class Board
                     $"<set attributeName=\"transform\" begin=\"{e.Start}ms\" dur=\"{e.End - e.Start}ms\" to=\"{Camera(e)}\"/>"
                 );
         b.Append(content);
+        var groups = drawing.Scene.Groups;
+        var hides = new List<(string Id, long Start, long End)>();
         for (int i = 0; i < Tour.Events.Count; i++)
         {
             var e = Tour.Events[i];
@@ -253,11 +255,41 @@ internal sealed class Board
                     : e.End;
             if (end <= e.Start || time < e.Start || time >= end)
                 continue;
+            if (e.Action == "hide" && groups.Any(g => g.Id == e.From))
+            {
+                hides.Add((e.From, e.Start, end));
+                continue;
+            }
+            int depth = 0;
+            foreach (var g in groups)
+            {
+                if (
+                    g.Id != e.From
+                    && g.Id != e.To
+                    && !g.Members.Contains(e.From)
+                    && !g.Members.Contains(e.To)
+                )
+                    continue;
+                b.Append($"<g data-owner=\"{g.Id}\">");
+                depth++;
+            }
             if (time == null)
                 b.Append(Timed(e.Start, end));
             Marks(b, e, end, time);
             if (time == null)
                 b.Append("</g>");
+            while (depth-- > 0)
+                b.Append("</g>");
+        }
+        foreach (var (id, start, end) in hides)
+        {
+            string tag = $"<g data-owner=\"{id}\">";
+            b.Replace(
+                tag,
+                time != null
+                    ? "<g opacity=\"0\">"
+                    : $"{tag}<set attributeName=\"opacity\" to=\"0\" begin=\"{start}ms\" dur=\"{end - start}ms\"/>"
+            );
         }
         b.Append(
             $"</g></g><g transform=\"translate(0,{h + 24})\"><rect width=\"{w}\" height=\"{foot}\" fill=\"#f4f2ff\"/>"

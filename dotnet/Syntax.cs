@@ -22,12 +22,14 @@ internal static class Syntax
     public static string[] Tokens(string line, List<int>? ends = null)
     {
         List<string> words = [];
-        bool Symbol(int i) =>
-            i + 1 < line.Length
-            && (
-                (line[i] is '-' or '=' && line[i + 1] == '>')
-                || (line[i] == '/' && line[i + 1] == '/')
-            );
+        int Symbol(int i) =>
+            line.AsSpan(i) switch
+            {
+                ['-', '.', '-', '>', ..] or ['<', '-', '-', '>', ..] => 4,
+                ['<', '-', '>', ..] or ['=', '=', '>', ..] => 3,
+                ['-' or '=', '>', ..] or ['/', '/', ..] => 2,
+                _ => 0,
+            };
         int i = 0;
         while (i < line.Length)
         {
@@ -37,11 +39,12 @@ internal static class Syntax
                 continue;
             }
             int start = i;
-            if (Symbol(i))
+            int symbol = Symbol(i);
+            if (symbol > 0)
             {
                 if (line[i] == '/')
                     break;
-                i += 2;
+                i += symbol;
             }
             else if (line[i] == '"')
             {
@@ -54,7 +57,10 @@ internal static class Syntax
             }
             else
                 while (
-                    i < line.Length && !char.IsWhiteSpace(line[i]) && line[i] != '"' && !Symbol(i)
+                    i < line.Length
+                    && !char.IsWhiteSpace(line[i])
+                    && line[i] != '"'
+                    && Symbol(i) == 0
                 )
                     i++;
             words.Add(line[start..i]);

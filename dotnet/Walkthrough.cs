@@ -251,9 +251,8 @@ internal sealed class Walkthrough(Scene scene)
             else
                 s = s.Set(h[i], h[i + 1]);
         }
-        foreach (string id in new[] { a, z })
-            if (id.Length > 0 && !scene.Nodes.ContainsKey(id))
-                throw Error($"Unknown node '{id}'");
+        var from = scene.Target(a);
+        var to = scene.Target(z);
         int? edge = null;
         bool reverse = false;
         if (flow)
@@ -268,11 +267,16 @@ internal sealed class Walkthrough(Scene scene)
                 throw Error($"No connection between {a} and {z}");
         }
         long end = t + s.Duration;
+        if (from == null || to == null)
+            return end;
+        bool internalFlow = edge is int idx && scene.Edges[idx][2].Length == 0;
+        if (internalFlow)
+            edge = null;
         events.Add(
             new(
-                h[0],
-                a,
-                z,
+                internalFlow ? "pulse" : h[0],
+                from,
+                internalFlow ? "" : to,
                 t,
                 end,
                 s.Color == "" ? "#7445ee" : s.Color,

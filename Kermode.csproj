@@ -2,6 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <AssemblyName>kermode</AssemblyName>
+    <ApplicationIcon>assets/kermode.ico</ApplicationIcon>
     <RootNamespace>Kermode</RootNamespace>
     <Version>0.1.0</Version>
     <Nullable>enable</Nullable>

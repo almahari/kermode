@@ -6,6 +6,10 @@ let player,
   wantedScenario = 0,
   wantedStep = 0;
 const icons = {
+  layers: "M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5",
+  eyeOff: "M3 3l18 18 M6 6Q3 8 2 12Q10 23 17 18 M10 4Q18 3 22 12L20 15",
+  snap: "M4 5h.1M12 5h.1M20 5h.1M4 12h.1M12 12h.1M20 12h.1M4 19h.1M12 19h.1M20 19h.1",
+  unpin: "M4 4l16 16M9 4h9l-2 6 3 3h-3M8 8l-3 5h8M12 13v8",
   import: "M12 3v12m-5-5 5 5 5-5M4 5v15h16V5",
   find: "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6",
   help: "M22 12a10 10 0 11-20 0 10 10 0 1120 0M9 9a3 3 0 116 0c0 2-3 2-3 5m0 3h.01",
@@ -135,6 +139,7 @@ function isNative() {
   return header?.split(/\s+/)[0] === "kermode";
 }
 function update() {
+  placement.changed();
   studio.changed();
   player?.pause();
   $("author").inert = true;
@@ -157,7 +162,7 @@ function update() {
   const id = ++version;
   $("status").textContent = "Rendering…";
   setValid(false);
-  timer = setTimeout(() => preview(id), 140);
+  timer = setTimeout(() => preview(id), placement.dropping ? 0 : 140);
 }
 function setValid(ok) {
   $("arrowSettings").inert = !ok;
@@ -187,7 +192,7 @@ function paint() {
   const lines = source.value.split("\n");
   $("nums").textContent = lines.map((_, i) => i + 1).join("\n") + "\n ";
   const pattern = isNative()
-    ? /\/\/.*$|"(?:\\.|[^"\\])*"|\b(?:walkthrough|step|parallel|branch|wait|duration|description|pulse|highlight|show|hide|zoom|background|repeat|delay|color|kermode|flow|sequence|pie|timeline|bar|line|title|layout|grid|up|down|left|right|component|style|place|gap|links|curve|radius|pattern|head|width|rounded|straight|smooth|dotted|dashed|solid|fill|stroke|text|box|node|diamond|database|pill|circle|actor)\b|[-=]>|#[a-fA-F0-9]{6}|\b[A-Z]\b/g
+    ? /\/\/.*$|"(?:\\.|[^"\\])*"|\b(?:walkthrough|step|parallel|branch|wait|duration|description|pulse|highlight|show|hide|zoom|background|repeat|delay|color|kermode|flow|sequence|pie|timeline|bar|line|title|layout|grid|up|down|left|right|component|group|layer|collapse|style|place|gap|links|curve|radius|pattern|head|width|rounded|straight|smooth|dotted|dashed|solid|fill|stroke|text|box|node|diamond|database|document|hexagon|subroutine|pill|circle|actor)\b|&lt;--?>|-\.->|==>|[-=]>|#[a-fA-F0-9]{6}|\b[A-Z]\b/g
     : /%%.*$|\b(?:flowchart|graph|sequenceDiagram|stateDiagram|classDiagram|erDiagram|gantt|mindmap|pie|journey|gitGraph|TD|TB|LR|RL|BT|classDef|linkStyle|interpolate|style|subgraph|end|participant|title|section|class|state|actor)\b|\|[^|]*\||[-.=]+>|\b[A-Z]\b|[()[\]{}]|"[^"]*"/g;
   $("highlight").innerHTML =
     lines
@@ -264,6 +269,20 @@ async function preview(id) {
       "image/svg+xml",
     ).documentElement;
     const box = svg.getAttribute("viewBox").split(/[ ,]/).map(Number);
+    // Keep SVG coordinates stationary when moving a node changes the viewBox.
+    if (
+      !auto &&
+      latest &&
+      !Object.keys(data.scene.nodes).some((id) =>
+        Object.hasOwn(latest.scene.nodes, id),
+      )
+    )
+      auto = true;
+    if (!auto && latest) {
+      const old = $("hitMap").viewBox.baseVal;
+      dx += (box[0] + box[2] / 2 - old.x - old.width / 2) * scale;
+      dy += (box[1] + box[3] / 2 - old.y - old.height / 2) * scale;
+    }
     width = box[2];
     height = box[3];
     if (drawing.src) URL.revokeObjectURL(drawing.src);
@@ -285,8 +304,10 @@ async function preview(id) {
     mountWalk(data);
     studio.rendered(svg);
     layout();
+    placement.finish();
   } catch (e) {
     if (id !== version) return;
+    placement.finish();
     player?.pause();
     $("player").hidden = true;
     $("canvas").hidden = false;
@@ -334,6 +355,7 @@ $("fit").onclick = () => {
 new ResizeObserver(layout).observe(canvas);
 canvas.onwheel = (e) => {
   e.preventDefault();
+  if (placement.active) return;
   zoom(scale * Math.exp(-e.deltaY * 0.0015));
 };
 canvas.onpointerdown = (e) => {
@@ -439,8 +461,8 @@ function readNode() {
     shape = g.firstElementChild;
   const xy = g.getAttribute("transform")?.match(/translate\(([^,]+),([^)]+)\)/);
   if (xy) {
-    $("x").value = Math.round(+xy[1]);
-    $("y").value = Math.round(+xy[2]);
+    $("x").value = +xy[1];
+    $("y").value = +xy[2];
   }
   const c = [
     shape.getAttribute("fill") || g.getAttribute("fill"),
@@ -474,8 +496,11 @@ function apply(reset) {
         );
     }
     if (reset || changed("x") || changed("y")) {
-      lines = remove("place");
-      if (!reset) lines.push(`place ${id} ${$("x").value} ${$("y").value}`);
+      lines = placement.write(
+        lines,
+        id,
+        reset ? null : [$("x").value, $("y").value],
+      );
     }
     source.value = lines.concat(suffix).join("\n");
     record();
@@ -496,11 +521,11 @@ function apply(reset) {
       );
   }
   if (reset || changed("x") || changed("y")) {
-    lines = lines.filter((l) => !l.trim().startsWith("%% @place " + id + " "));
-    if (!reset)
-      lines.push(
-        "    %% @place " + id + " " + $("x").value + " " + $("y").value,
-      );
+    lines = placement.write(
+      lines,
+      id,
+      reset ? null : [$("x").value, $("y").value],
+    );
   }
   source.value = lines.concat(suffix).join("\n");
   record();
@@ -508,10 +533,11 @@ function apply(reset) {
 $("apply").onclick = () => apply(false);
 $("reset").onclick = () => apply(true);
 function menus(except) {
-  for (const id of ["themes", "exports", "commands"])
+  for (const id of ["themes", "exports", "commands", "containerMenu"])
     if (id !== except) $(id).hidden = true;
 }
 for (const [trigger, popup] of [
+  ["containers", "containerMenu"],
   ["export", "exports"],
   ["theme", "themes"],
   ["editTools", "commands"],
@@ -653,6 +679,7 @@ function importLesson() {
 window.addEventListener("pageshow", (e) => {
   if (e.persisted) importLesson();
 });
+const placement = setupPlacement();
 const studio = setupStudio();
 setupImports(studio);
 start()

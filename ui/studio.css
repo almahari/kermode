@@ -313,3 +313,163 @@
   color: #686a84;
   vertical-align: middle;
 }
+
+#snapGrid {
+  gap: 6px;
+  font-size: 13px;
+}
+#snapGrid i svg {
+  stroke-width: 3.3;
+}
+#snapGrid[aria-pressed="true"] {
+  background: #eeeaff;
+  color: var(--purple);
+}
+#unpin {
+  color: var(--purple);
+}
+#resetPosition {
+  margin: -4px 0 12px;
+  color: var(--purple);
+  background: #f3efff;
+}
+#hitMap.movable rect,
+.stage.movable g[data-id] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+#canvas.moving,
+.stage.moving,
+#canvas.moving #hitMap rect,
+.stage.moving g[data-id] {
+  cursor: grabbing;
+  user-select: none;
+}
+.moving #drawing,
+.moving #hitMap,
+.stage.moving svg:not(.dragCopy) {
+  opacity: 0;
+}
+#canvas .dragCopy {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.dragCopy,
+.dragCopy * {
+  pointer-events: none !important;
+  overflow: visible;
+}
+.stage.moving {
+  overflow: hidden;
+}
+.dragGuide,
+.dragNote {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+}
+.dragGuide.vertical {
+  inset: 0 auto 0 0;
+  border-left: 1px dashed #9d44e2;
+}
+.dragGuide.horizontal {
+  inset: 0 0 auto;
+  border-top: 1px dashed #9d44e2;
+}
+.dragNote {
+  top: 10px;
+  left: 12px;
+  max-width: 90%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: #382e51ed;
+  color: white;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font:
+    12px/1.4 ui-monospace,
+    monospace;
+}
+#labelDialog {
+  width: min(390px, 92vw);
+}
+#labelForm h2 {
+  margin-bottom: 20px;
+}
+#nodeLabel {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+#labelError {
+  color: #ab2149;
+  font-size: 13px;
+}
+#right {
+  container-type: inline-size;
+}
+@container (max-width:480px) {
+  #snapGrid span,
+  #right .bar strong i,
+  #right .divider {
+    display: none;
+  }
+  #right .bar {
+    padding-inline: 6px;
+  }
+  #right .bar button {
+    padding-inline: 5px;
+  }
+}
+@container (max-width:400px) {
+  #right #live,
+  #right #theme .swatch {
+    display: none;
+  }
+}
+@container (max-width:310px) {
+  #right .bar strong {
+    display: none;
+  }
+}
+
+#containerMenu {
+  width: min(284px, calc(100cqw - 68px));
+  max-height: min(420px, 55vh);
+}
+#containerMenu > strong {
+  display: block;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+#containerMenu div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#containerMenu span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+#containerMenu .muted {
+  color: #818199;
+  text-decoration: line-through;
+}
+#containerMenu button {
+  justify-content: center;
+  width: 30px;
+  padding: 5px;
+}
+#containerMenu button.closed i {
+  transform: rotate(-90deg);
+}
+#hitMap.movable .foldFrame,
+.stage.movable g[data-kind] path {
+  cursor: pointer;
+}

@@ -94,11 +94,32 @@ const { chromium, webkit, firefox } = require("playwright"),
       await p.reload();
       await ready();
       assert.equal(await p.inputValue("#source"), native);
-      // Only the .NET backend advertises the native arrow syntax.
+      const symbols =
+        'kermode\nlayout right\ndocument A "Form"\nhexagon B\nsubroutine C\nA-.->B "==>"==>C<->D // keep';
+      await p.fill("#source", symbols);
+      await ready();
+      await p.keyboard.press("Alt+Shift+f");
+      await ready();
+      assert.equal(
+        await p.inputValue("#source"),
+        symbols.replace('A-.->B "==>"==>C<->D', 'A -.-> B "==>" ==> C <-> D'),
+      );
+      assert.equal(await p.locator("#hitMap path").count(), 3);
+      // Only .NET exposes the additional per-link options.
+
       const catalog = await p.request.get(
         new URL("/examples/kermode", p.url()).href,
       );
       if (Object.hasOwn(await catalog.json(), "Mixed arrows")) {
+        await p.click("#style");
+        await p.click("#arrowTab");
+        await p.selectOption("#arrowSelect", "0");
+        assert.equal(await p.inputValue("#arrowPattern"), "dotted");
+        await p.selectOption("#arrowSelect", "1");
+        assert.equal(await p.inputValue("#arrowWidth"), "4");
+        await p.selectOption("#arrowSelect", "2");
+        assert.match(await p.textContent("#arrowSelect option:checked"), /↔/);
+        await p.click("#code");
         const chain =
           'kermode\ncurve rounded\nA->B "🗝 // login" color #225588=>C // keep\nA -> C\nwalkthrough "Demo" {\nstep 1 { flow B -> C }\n}';
         await p.fill("#source", chain);

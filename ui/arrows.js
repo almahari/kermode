@@ -191,7 +191,13 @@ function setupArrowSettings() {
       ...edges.map(([a, b], i) => {
         const label = latest.arrows?.[i]?.label;
         return new Option(
-          `${i + 1} · ${a} → ${b}` + (label ? " · " + label : ""),
+          i +
+            1 +
+            " · " +
+            a +
+            (latest.arrows?.[i]?.style.both ? " ↔ " : " → ") +
+            b +
+            (label ? " · " + label : ""),
           i,
         );
       }),

@@ -1,6 +1,7 @@
 mod export;
 mod flow;
 mod native;
+mod routing;
 mod server;
 mod walk;
 
@@ -369,6 +370,21 @@ mod tests {
             draw(src, "dark").unwrap().svg
         );
     }
+    #[test]
+    fn route_around_pinned_nodes() {
+        for source in [
+            "kermode\nA -> B \"via\"\nbox C\nplace A 0 0\nplace B 500 0\nplace C 250 0",
+            "flowchart LR\nA -->|via| B\nC[block]\n%% @place A 0 0\n%% @place B 500 0\n%% @place C 250 0",
+        ] {
+            let drawing = draw(source, "bloom").unwrap();
+            let path = &drawing.scene.edges[0].2;
+            assert_eq!(path.matches('L').count(), 3, "{path}");
+            assert!(drawing.svg.contains(path) && drawing.svg.contains("via"));
+            let clear = draw(&source.replace("250 0", "250 200"), "bloom").unwrap();
+            assert!(clear.scene.edges[0].2.matches('L').count() < 2);
+        }
+    }
+
     #[test]
     fn errors_and_native_fallback() {
         assert!(draw("not a diagram", "bloom").is_err());

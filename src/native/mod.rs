@@ -1,5 +1,6 @@
 //! Line-oriented Kermode language. Only an explicit header selects this parser.
 mod charts;
+mod groups;
 mod render;
 use crate::Drawing;
 use naiad_core::layout::Dir;
@@ -14,6 +15,40 @@ pub fn matches(source: &str) -> bool {
         .find(|l| !l.is_empty() && !l.starts_with("//"))
         .and_then(|l| l.split_whitespace().next())
         == Some("kermode")
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Arrow {
+    Solid,
+    Dashed,
+    Dotted,
+    Thick,
+    Both,
+}
+impl Arrow {
+    const SYMBOLS: [(&'static str, Self); 6] = [
+        ("->", Self::Solid),
+        ("=>", Self::Dashed),
+        ("-.->", Self::Dotted),
+        ("==>", Self::Thick),
+        ("<->", Self::Both),
+        ("<-->", Self::Both),
+    ];
+    fn parse(word: &str) -> Option<Self> {
+        Self::SYMBOLS
+            .iter()
+            .find(|(op, _)| *op == word)
+            .map(|&(_, kind)| kind)
+    }
+    fn prefix(text: &str) -> Option<usize> {
+        if !text.starts_with(['-', '=', '<']) {
+            return None;
+        }
+        Self::SYMBOLS
+            .iter()
+            .find(|(op, _)| text.starts_with(op))
+            .map(|(op, _)| op.len())
+    }
 }
 
 // Keep the quotes until parsing so a label can never be interpreted as a keyword.
@@ -40,14 +75,15 @@ pub(crate) fn tokens(mut line: &str) -> Result<Vec<&str>> {
                 })
                 .map(|(i, _)| i + 2)
                 .ok_or("Unclosed quoted label")?
-        } else if line.starts_with("->") || line.starts_with("=>") {
-            2
+        } else if let Some(length) = Arrow::prefix(line) {
+            length
         } else {
             line.char_indices()
                 .find(|&(i, c)| {
                     c.is_whitespace()
                         || c == '"'
-                        || ["->", "=>", "//"].iter().any(|v| line[i..].starts_with(v))
+                        || line[i..].starts_with("//")
+                        || Arrow::prefix(&line[i..]).is_some()
                 })
                 .map_or(line.len(), |(i, _)| i)
         };
@@ -100,6 +136,9 @@ enum Shape {
     Diamond,
     Circle,
     Database,
+    Hexagon,
+    Document,
+    Subroutine,
 }
 impl Shape {
     fn parse(s: &str) -> Option<Self> {
@@ -109,6 +148,9 @@ impl Shape {
             "diamond" => Some(Self::Diamond),
             "circle" => Some(Self::Circle),
             "database" => Some(Self::Database),
+            "hexagon" => Some(Self::Hexagon),
+            "document" => Some(Self::Document),
+            "subroutine" => Some(Self::Subroutine),
             _ => None,
         }
     }
@@ -147,18 +189,22 @@ struct Node {
     component: Component,
     position: Option<(f64, f64)>,
     defined: bool,
+    parent: Option<usize>,
+    frame: Option<groups::Frame>,
 }
 struct Edge {
     from: usize,
     to: usize,
     label: String,
-    dashed: bool,
+    arrow: Arrow,
 }
 #[derive(Default)]
 struct Graph {
     nodes: Vec<(String, Node)>,
     index: BTreeMap<String, usize>,
     edges: Vec<Edge>,
+    frames: Vec<usize>,
+    stack: Vec<usize>,
     components: BTreeMap<String, Component>,
     direction: Dir,
     columns: Option<usize>,
@@ -179,6 +225,7 @@ impl Graph {
             key.into(),
             Node {
                 label: key.into(),
+                parent: self.stack.last().copied(),
                 ..Default::default()
             },
         ));
@@ -190,15 +237,14 @@ impl Graph {
         })?;
         Ok(&mut self.nodes[idx].1)
     }
-    fn parse(&mut self, t: &[&str]) -> Result<()> {
+    fn parse(&mut self, t: &[&str], line: usize) -> Result<()> {
         match t {
-            [_, "->" | "=>", ..] => {
+            [_, op, ..] if Arrow::parse(op).is_some() => {
                 let mut from = self.ensure(t[0])?;
                 let mut args = &t[1..];
                 while let [arrow, key, rest @ ..] = args {
-                    if !matches!(*arrow, "->" | "=>") {
-                        return Err("Expected -> or => between nodes".into());
-                    }
+                    let arrow = Arrow::parse(arrow)
+                        .ok_or("Expected ->, =>, -.->, ==> or <-> between nodes")?;
                     let to = self.ensure(key)?;
                     args = rest;
                     let text = if let [s, tail @ ..] = rest
@@ -216,12 +262,30 @@ impl Graph {
                         from,
                         to,
                         label: text,
-                        dashed: *arrow == "=>",
+                        arrow,
                     });
                     from = to;
                 }
                 if !args.is_empty() {
                     return Err("Expected a node after the arrow or a quoted edge label".into());
+                }
+            }
+            [kind @ ("group" | "layer"), key, args @ .., "{"] => {
+                self.open_frame(kind, key, args, line)?
+            }
+            ["}"] => {
+                self.stack.pop().ok_or("Unexpected closing brace")?;
+            }
+            [op @ ("collapse" | "hide"), key] if !self.components.contains_key(*op) => {
+                let f = self
+                    .node(key)?
+                    .frame
+                    .as_mut()
+                    .ok_or("Expected a group or layer ID")?;
+                if *op == "collapse" {
+                    f.collapsed = true
+                } else {
+                    f.hidden = true
                 }
             }
             ["layout", "grid", cols] => {
@@ -257,7 +321,9 @@ impl Graph {
             }
             ["component", name, shape, args @ ..] => {
                 id(name)?;
-                if Shape::parse(name).is_some()
+                // These three names were valid custom components before becoming built-ins.
+                if (Shape::parse(name).is_some()
+                    && !matches!(*name, "document" | "hexagon" | "subroutine"))
                     || matches!(
                         *name,
                         "layout" | "component" | "style" | "place" | "gap" | "links"
@@ -268,25 +334,22 @@ impl Graph {
                 }
                 let mut component = Component {
                     shape: Shape::parse(shape)
-                        .ok_or("Choose box, pill, diamond, circle or database")?,
+                        .ok_or("Choose box, pill, diamond, circle, database, document, hexagon or subroutine")?,
                     ..Default::default()
                 };
                 component.apply(args)?;
                 self.components.insert(name.to_string(), component);
             }
             [kind, key, args @ ..] => {
-                let mut component = if let Some(shape) = Shape::parse(kind) {
+                let mut component = if let Some(custom) = self.components.get(*kind) {
+                    custom.clone()
+                } else {
                     Component {
-                        shape,
+                        shape: Shape::parse(kind).ok_or_else(|| {
+                            format!("Unknown shape, component or incomplete instruction '{kind}'")
+                        })?,
                         ..Default::default()
                     }
-                } else {
-                    self.components
-                        .get(*kind)
-                        .ok_or_else(|| {
-                            format!("Unknown shape, component or incomplete instruction '{kind}'")
-                        })?
-                        .clone()
                 };
                 let (text, args) = match args {
                     [s, rest @ ..] if s.starts_with('"') => (label(s)?, rest),
@@ -305,6 +368,7 @@ impl Graph {
                 node.component = component;
                 node.label = text;
                 node.defined = true;
+                node.parent = self.stack.last().copied();
             }
             _ => {
                 return Err(
@@ -330,7 +394,16 @@ pub fn draw(source: &str, theme: &str) -> Result<Drawing> {
         ["kermode"] | ["kermode", "flow"] => {
             let mut graph = Graph::default();
             for (line, t) in body {
-                graph.parse(t).map_err(|e| format!("Line {line}: {e}"))?;
+                graph
+                    .parse(t, *line)
+                    .map_err(|e| format!("Line {line}: {e}"))?;
+            }
+            if let Some(&i) = graph.stack.last() {
+                return Err(format!(
+                    "Line {}: missing closing brace for '{}'",
+                    graph.nodes[i].1.frame.as_ref().unwrap().line,
+                    graph.nodes[i].0
+                ));
             }
             if graph.nodes.is_empty() {
                 return Err("Add a node or a connection, e.g. Start -> Finish".into());
@@ -364,6 +437,46 @@ mod tests {
             assert!(svg.descendants().any(|n| n.has_tag_name("text")));
             assert!(d.encode("png", 0.5).unwrap().starts_with(b"\x89PNG"));
             assert!(d.encode("jpg", 0.5).unwrap().starts_with(b"\xff\xd8\xff"));
+        }
+    }
+    #[test]
+    fn grouped_flows_preserve_source_ids_and_filter_hidden_descendants() {
+        let catalog: serde_json::Value = serde_json::from_str(&NATIVE_EXAMPLES).unwrap();
+        let base = catalog["Groups and layers"].as_str().unwrap();
+        let scene = draw(base, "bloom").unwrap().scene;
+        assert_eq!(scene.groups.len(), 4);
+        assert_eq!(scene.groups[2].depth, 1);
+        assert_eq!(scene.nodes["storage"][2], scene.nodes["web"][2]);
+        assert!(scene.nodes["storage"][1] > scene.nodes["services"][1]);
+        let columns = draw(&base.replace("layout down", "layout right"), "dark")
+            .unwrap()
+            .scene;
+        assert_eq!(columns.nodes["storage"][3], columns.nodes["web"][3]);
+        assert!(columns.nodes["storage"][0] > columns.nodes["services"][0]);
+        let fold = format!("{base}\ncollapse services\n");
+        let tour = "walkthrough \"Access\" {\nstep 1 {\nflow ui -> auth\nflow auth -> token\n}\n}";
+        let d = draw(&(fold.clone() + tour), "bloom").unwrap();
+        assert!(!d.scene.nodes.contains_key("auth"));
+        assert_eq!(d.scene.edges[0].1, "auth");
+        assert!(!d.scene.edges[0].2.is_empty());
+        assert!(d.scene.edges[1].2.is_empty());
+        assert_eq!(d.tours[0].events[0].to, "services");
+        assert_eq!(d.tours[0].events[1].action, "pulse");
+        let hidden = draw(&(fold + "hide identity\n" + tour), "bloom").unwrap();
+        assert!(hidden.scene.edges.iter().all(|e| e.2.is_empty()));
+        assert!(hidden.tours[0].events.is_empty());
+        assert_eq!(hidden.tours[0].duration, d.tours[0].duration);
+        for body in [
+            "group g {",
+            "}",
+            "group g {\nlayer x {\n}\n}",
+            "box g\ncollapse g",
+            "box g\ngroup g {\n}",
+        ] {
+            assert!(
+                draw(&format!("kermode\n{body}"), "bloom").is_err(),
+                "{body}"
+            );
         }
     }
     #[test]
@@ -411,6 +524,41 @@ place api -25 40"#;
                 Some("A & B // <tag>")
             );
             assert!(svg.contains("stroke-dasharray") && svg.contains("sends \"jobs\""));
+        }
+    }
+    #[test]
+    fn native_symbols_and_reverse_playback() {
+        let source = r#"kermode
+component page document
+page A "Order"
+hexagon B
+subroutine C
+A-.->B "==>"==>C<->D // <--> stays in the comment
+place A 0 0
+place B 0 180
+place C 220 340
+place D 420 300
+walkthrough "Demo" {
+  step 1 { flow D -> C }
+}"#;
+        let d = draw(source, "bloom").unwrap();
+        assert_eq!(d.scene.edges.len(), 3);
+        assert_eq!(d.scene.nodes["A"][3], 64.);
+        assert!(d.scene.edges[0].2.starts_with("M0 26"));
+        assert_eq!(d.scene.nodes["B"][3], 60.);
+        assert_eq!(d.scene.nodes["C"][3], 54.);
+        assert!(d.svg.contains(r#"stroke-dasharray="0.1 5""#));
+        assert!(d.svg.contains(r#"stroke-width="4""#));
+        assert!(d.svg.contains(r#"marker-start="url(#arrow)""#));
+        assert!(d.tours[0].events[0].reverse);
+        let legacy = draw(
+            "kermode\ncomponent document circle\ndocument A\nA<-->B",
+            "dark",
+        )
+        .unwrap();
+        assert!(legacy.svg.contains("<circle") && legacy.svg.contains("marker-start"));
+        for invalid in ["A -.->", "A ==>", "A <->"] {
+            assert!(draw(&format!("kermode\n{invalid}"), "bloom").is_err());
         }
     }
     #[test]
