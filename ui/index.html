@@ -185,9 +185,38 @@
             <i data-icon="plus"></i>
           </button>
           <span class="spacer"></span>
-          <button id="saveFile" title="Save to server folder (Ctrl / ⌘ S)">
-            <i data-icon="save"></i><span>Save</span>
-          </button>
+          <div class="drop" id="saveGroup">
+            <button id="saveFile" title="Save to server folder (Ctrl / ⌘ S)">
+              <i data-icon="save"></i><span>Save</span>
+            </button>
+            <button
+              id="fileOptions"
+              aria-label="File actions"
+              aria-controls="fileMenu"
+              aria-expanded="false"
+              title="File actions"
+            >
+              <i data-icon="down"></i>
+            </button>
+            <div id="fileMenu" class="menu" hidden>
+              <button id="saveCopy"><i data-icon="save"></i>Save as…</button>
+              <button
+                id="revertFile"
+                disabled
+                title="Restore the copy last opened or saved"
+              >
+                <i data-icon="undo"></i>Revert to saved
+              </button>
+              <button
+                id="reloadFile"
+                disabled
+                title="Read the latest copy from disk"
+              >
+                <i data-icon="refresh"></i>Reload from disk
+              </button>
+              <p id="fileHint"></p>
+            </div>
+          </div>
           <button id="findTool" title="Find and replace">
             <i data-icon="find"></i>
           </button>
@@ -370,6 +399,15 @@
           <strong><i data-icon="eye"></i>Preview</strong>
           <span id="live">Live</span>
           <span class="spacer"></span>
+          <button
+            id="toggleAnimation"
+            hidden
+            aria-controls="player"
+            aria-expanded="true"
+            title="Hide animation"
+          >
+            <i data-icon="eyeOff"></i><span>Hide animation</span>
+          </button>
           <button id="unpin" hidden title="Reset selected node position">
             <i data-icon="unpin"></i>
           </button>

@@ -24,7 +24,7 @@ For a self-contained release, the [build workflow](.github/workflows/check.yml) 
 
 Choose **Templates** to try a diagram, or **Open** to read a plain UTF-8 Kermode or Mermaid file. Type in **Code**, select a preset from the preview toolbar, and use **Style** to edit flowchart nodes. Drag the divider to resize the panes. Drag the canvas to pan, scroll to zoom and click the fit icon to recenter. If an edit fails, the last valid diagram remains visible with an error.
 
-The browser keeps local tabs per server address. Opening a local file or template replaces an ordinary draft and can be undone during the session. When the current tab is linked to a server file, a new tab opens instead. Use **Export → Kermode** or **Export → Mermaid** to keep the editable source. Reuse the same theme when reopening or rendering from the terminal. The editor accepts requests up to 1 MiB. SVG preserves vector detail. PNG and JPG export at 2× with a solid background.
+The browser keeps local tabs per server address. Opening a local file or template replaces an ordinary draft and can be undone during the session. When the current tab is linked to a server file or local import, a new tab opens instead. Use **Export → Kermode** or **Export → Mermaid** to keep the editable source. Reuse the same theme when reopening or rendering from the terminal. The editor accepts requests up to 1 MiB. SVG preserves vector detail. PNG and JPG export at 2× with a solid background.
 
 ### Browse and save diagrams on the server
 
@@ -41,7 +41,9 @@ kermode serve --diagrams-dir "$HOME/Documents/Diagrams"
 - Browse folders, use the path at the top to go back, filter the current folder, or choose **New folder** to create a subfolder. Refresh shows changes made outside Kermode.
 - Open a diagram to edit it in **Code** with live preview. Its file path stays linked to the tab across reloads. A purple dot marks unsaved source edits. Browser drafts are automatic. Writing to disk requires **Save** or Ctrl+S (⌘S on macOS).
 - Choose **Files → Save as** or Ctrl+Shift+S (⌘⇧S) to save a draft or copy in the folder on screen. The tab then points to the new file. An omitted extension defaults to `.kmd` or `.mmd`. Use Save as to change the filename. Editing the title alone leaves the file path unchanged.
-- If the disk copy changed since opening, Kermode keeps your draft and refuses to overwrite it. Save a copy or reopen the file from **Files** to load the latest version.
+- Open the arrow beside **Save** in Code. **Revert to saved** restores the source Kermode last opened, reloaded or saved, even when the file has since changed on disk. **Reload from disk** reads the latest contents and updates the version used by the next save. Both ask before replacing unsaved edits. Use **Undo** to recover the previous draft.
+- For files imported through **Open**, reselect the original file when reloading. The browser only has a copy. Use **Save as** to create a server file and reload it directly next time.
+- If the disk copy changed since opening, Kermode keeps your draft and refuses to overwrite it. Save a copy or use **Reload from disk** to load the latest version.
 - The browser works with UTF-8 `.kmd`, `.kermode`, `.mmd` and `.mermaid` sources in the configured folder. Choose a trusted, writable directory. Dot-prefixed entries, symbolic links and junctions are excluded. **Open** still imports a file from your computer and **Export** still downloads files to the browser.
 
 ### Rust build
@@ -66,6 +68,7 @@ In a Kermode flow or a simple Mermaid flowchart, drag a shape to move it. Arrows
 - Align centers using the dashed guides. **Snap** adds a 20-unit grid. Hold **Shift** to move along one axis, **Alt** (Option on Mac) to ignore snapping, or press **Esc** to cancel.
 - Drag empty canvas space to pan. Use **Fit** to bring the whole diagram back into view.
 - Select a pinned shape and click the crossed-out pin in Preview or **Style → Reset position** to restore automatic placement and keep its colors. **Reset node** also clears standalone style overrides.
+- Choose **Hide animation** in Preview to pause the walkthrough and see the full diagram with zoom and pan. **Show animation** returns to the paused player. This choice applies to the current tab during editing and leaves exports unchanged. If a walkthrough fails to render, you can still view a valid base diagram while the editor shows the error.
 - Dragging a walkthrough shape pauses playback. The placement applies to every step and scenario.
 
 The Snap control appears on flowcharts that support manual placement. Connections try to route around intervening shapes when a node is pinned. Leave room between shapes, since crowded or overlapping nodes can still obscure arrows and labels.

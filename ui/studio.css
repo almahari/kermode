@@ -473,3 +473,34 @@
 .stage.movable g[data-kind] path {
   cursor: pointer;
 }
+
+#right #toggleAnimation {
+  color: var(--purple);
+  background: #f1edff;
+  font-size: 13px;
+  gap: 6px;
+}
+#right #toggleAnimation:hover {
+  background: #e6dfff;
+}
+@container (max-width:680px) {
+  #toggleAnimation span {
+    display: none;
+  }
+}
+@container (max-width:560px) {
+  #right:has(#toggleAnimation:not([hidden])) #snapGrid span,
+  #right:has(#toggleAnimation:not([hidden])) .divider {
+    display: none;
+  }
+}
+@container (max-width:425px) {
+  #right:has(#toggleAnimation:not([hidden])) #live {
+    display: none;
+  }
+}
+@container (max-width:350px) {
+  #right:has(#toggleAnimation:not([hidden])) .bar strong {
+    display: none;
+  }
+}

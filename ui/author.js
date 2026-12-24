@@ -1,8 +1,6 @@
 "use strict";
 function mountWalk(data) {
   const has = data.tours.length > 0;
-  $("player").hidden = !has;
-  $("canvas").hidden = has;
   $("tourExports").hidden = !has;
   player?.pause();
   player = null;

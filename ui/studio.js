@@ -126,7 +126,7 @@ function setupStudio() {
     switchDoc(docs.length - 1);
   }
   function openFile(path, data) {
-    const i = docs.findIndex((d) => d.file?.path === path);
+    const i = docs.findIndex((d) => !d.file?.local && d.file?.path === path);
     const existing = docs[i];
     const text = data.source.replace(/\r\n?/g, "\n");
     if (existing && existing.file.version === data.version) {

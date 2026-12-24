@@ -267,37 +267,64 @@ async function request(format, text = source.value) {
   if (!response.ok) throw Error(await response.text());
   return response;
 }
+function showDrawing(data) {
+  const svg = new DOMParser().parseFromString(
+    data.svg,
+    "image/svg+xml",
+  ).documentElement;
+  const box = svg.getAttribute("viewBox").split(/[ ,]/).map(Number);
+  // Keep SVG coordinates stationary when moving a node changes the viewBox.
+  if (
+    !auto &&
+    latest &&
+    !Object.keys(data.scene.nodes).some((id) =>
+      Object.hasOwn(latest.scene.nodes, id),
+    )
+  )
+    auto = true;
+  if (!auto && latest) {
+    const old = $("hitMap").viewBox.baseVal;
+    dx += (box[0] + box[2] / 2 - old.x - old.width / 2) * scale;
+    dy += (box[1] + box[3] / 2 - old.y - old.height / 2) * scale;
+  }
+  width = box[2];
+  height = box[3];
+  if (drawing.src) URL.revokeObjectURL(drawing.src);
+  drawing.src = URL.createObjectURL(
+    new Blob([data.svg], { type: "image/svg+xml" }),
+  );
+  drawing.hidden = false;
+  canvas.style.backgroundColor = data.background || "";
+  return svg;
+}
+
+function showAnimation(enabled) {
+  const button = $("toggleAnimation");
+  const hidden = !!studio.active().staticPreview;
+  button.hidden = !enabled;
+  button.title = hidden ? "Show animation" : "Hide animation";
+  button.setAttribute("aria-label", button.title);
+  button.setAttribute("aria-expanded", String(enabled && !hidden));
+  button.querySelector("span").textContent = button.title;
+  button.querySelector("i").innerHTML = icon(hidden ? "eye" : "eyeOff");
+  if (hidden) player?.pause();
+  const show = enabled && !hidden && !!player;
+  $("player").hidden = !show;
+  canvas.hidden = show;
+  if (!player && enabled) $("error").hidden = hidden;
+  if (!show) layout();
+}
+$("toggleAnimation").onclick = () => {
+  const doc = studio.active();
+  doc.staticPreview = !doc.staticPreview;
+  showAnimation(true);
+};
+
 async function preview(id) {
   try {
     const data = await (await request()).json();
     if (id !== version) return;
-    const svg = new DOMParser().parseFromString(
-      data.svg,
-      "image/svg+xml",
-    ).documentElement;
-    const box = svg.getAttribute("viewBox").split(/[ ,]/).map(Number);
-    // Keep SVG coordinates stationary when moving a node changes the viewBox.
-    if (
-      !auto &&
-      latest &&
-      !Object.keys(data.scene.nodes).some((id) =>
-        Object.hasOwn(latest.scene.nodes, id),
-      )
-    )
-      auto = true;
-    if (!auto && latest) {
-      const old = $("hitMap").viewBox.baseVal;
-      dx += (box[0] + box[2] / 2 - old.x - old.width / 2) * scale;
-      dy += (box[1] + box[3] / 2 - old.y - old.height / 2) * scale;
-    }
-    width = box[2];
-    height = box[3];
-    if (drawing.src) URL.revokeObjectURL(drawing.src);
-    drawing.src = URL.createObjectURL(
-      new Blob([data.svg], { type: "image/svg+xml" }),
-    );
-    drawing.hidden = false;
-    canvas.style.backgroundColor = data.background || "";
+    const svg = showDrawing(data);
     $("error").hidden = true;
     $("status").textContent = data.warnings.length
       ? data.warnings[0]
@@ -309,25 +336,46 @@ async function preview(id) {
     refreshArrows(svg);
     $("author").inert = false;
     mountWalk(data);
+    showAnimation(!!player);
     studio.rendered(svg);
-    layout();
     placement.finish();
   } catch (e) {
     if (id !== version) return;
     placement.finish();
     player?.pause();
+    player = null;
+    $("author").inert = true;
+    $("tourExports").hidden = true;
+    $("toggleAnimation").hidden = true;
     $("player").hidden = true;
-    $("canvas").hidden = false;
+    canvas.hidden = false;
     setValid(false);
     $("status").textContent = "Check diagram code";
     $("error").textContent = e.message;
     studio.error(e.message);
     $("error").hidden = false;
     $("custom").hidden = true;
+    // Only offer a static fallback if the diagram itself renders. Keep
+    // validation and exports tied to the original, unmodified source.
+    const start = source.value.search(
+      /^[ \t]*(?:%%[ \t]*)?walkthrough[ \t]+"/m,
+    );
+    if (start > 0) {
+      try {
+        const base = await (
+          await request(undefined, source.value.slice(0, start))
+        ).json();
+        if (id !== version) return;
+        showDrawing(base);
+        showAnimation(true);
+      } catch {
+        // An invalid base diagram keeps its original diagnostic.
+      }
+    }
   }
 }
 function layout() {
-  if (!width || !height || $("editorPage").hidden) return;
+  if (!width || !height || canvas.hidden || $("editorPage").hidden) return;
   const h = canvas.clientHeight,
     w = canvas.clientWidth;
   if (auto) {
@@ -539,23 +587,29 @@ function apply(reset) {
 }
 $("apply").onclick = () => apply(false);
 $("reset").onclick = () => apply(true);
-function menus(except) {
-  for (const id of ["themes", "exports", "commands", "containerMenu"])
-    if (id !== except) $(id).hidden = true;
-}
-for (const [trigger, popup] of [
+const popupMenus = [
+  ["fileOptions", "fileMenu"],
   ["containers", "containerMenu"],
   ["export", "exports"],
   ["theme", "themes"],
   ["editTools", "commands"],
-]) {
+];
+function menus(except) {
+  for (const [trigger, popup] of popupMenus) {
+    if (popup === except) continue;
+    $(popup).hidden = true;
+    $(trigger).setAttribute("aria-expanded", "false");
+  }
+}
+for (const [trigger, popup] of popupMenus) {
   $(trigger).onclick = () => {
     menus(popup);
     $(popup).hidden = !$(popup).hidden;
+    $(trigger).setAttribute("aria-expanded", String(!$(popup).hidden));
   };
 }
 document.addEventListener("click", (e) => {
-  if (!e.target.closest(".drop")) menus();
+  if (!e.target.closest(".drop") || e.target.closest("#saveFile")) menus();
 });
 document.onkeydown = (e) => {
   if (e.key === "Escape") {
@@ -577,6 +631,7 @@ $("copy").onclick = async () => {
 function loadSource(name, text, restoring = false) {
   // Opening a template or local upload must never repurpose a linked tab.
   if (!restoring && studio.active().file) return studio.open(name, text);
+  if (!restoring) delete studio.active().staticPreview;
   wantedScenario = 0;
   wantedStep = 0;
   $("name").value = name;
@@ -592,8 +647,14 @@ $("file").onchange = async (e) => {
   const f = e.target.files[0];
   if (!f) return;
   e.target.value = "";
-  if (f.size > 1048576) return toast("Choose a file under 1 MiB");
-  loadSource(f.name.replace(/\.[^.]+$/, ""), await f.text());
+  try {
+    const text = await library.readLocal(f);
+    loadSource(f.name.replace(/\.[^.]+$/, ""), text);
+    studio.active().file = { local: true, path: f.name, saved: text };
+    save();
+  } catch (err) {
+    toast(err.message);
+  }
 };
 function selectLanguage(native) {
   showingNative = native;

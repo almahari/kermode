@@ -21,6 +21,8 @@ const lessons = [
         "This practice area is temporary. Open in editor copies the example into a draft. In Files, choose a folder and use Save as to keep a copy on the server.",
       "How do I open a saved diagram?":
         "Choose Files in the top menu to open the file browser. Browse the folders and select a .kmd, .kermode, .mmd or .mermaid file. Edit in Code. A purple dot marks unsaved edits. Use Save or Ctrl+S (⌘S on Mac) to write your changes. If the file changed elsewhere, save a copy or reopen it.",
+      "How do I undo edits or read an outside change?":
+        "In Code, open the arrow beside Save. Revert to saved restores the source last opened or saved. Reload from disk gets the current file. For a local import, reselect the file. Both actions support Undo.",
       "Where are my files?":
         "The server uses a diagrams folder under its launch directory. Start it with kermode serve --diagrams-dir PATH to choose another folder. Use New folder in Files to create subfolders.",
       "How do I navigate a large diagram?":
@@ -117,6 +119,8 @@ const lessons = [
     {
       "How do I use the visual editor?":
         "Choose Walkthrough → Create walkthrough. Enter a title and explanation, choose an action and node, then click Insert. Add actions in order or use Run together. Save the step. Drag steps to reorder them. Select a step or a timeline bar to seek.",
+      "Can I see the whole diagram without playback?":
+        "In Preview, choose Hide animation to pause the walkthrough and use the static diagram with zoom and pan. Show animation brings the player back. If the walkthrough has an error, the base diagram can still be viewed while you fix the code.",
       "How do I add code or logs?":
         "Edit a step, select + Code or + Logs, paste your text and save. In source, start a line with ```sql or ```log and end the block with ``` on its own line. Put these blocks directly inside the step. The player shows the text without running it. Remove secrets before sharing. Choose HTML to keep long snippets in full.",
       "How do I simulate a failure?":

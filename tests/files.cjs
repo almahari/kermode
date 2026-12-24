@@ -111,11 +111,22 @@ const os = require("node:os");
           );
         const click = (sel) => p.click(sel);
         const text = () => p.inputValue("#source");
+        const action = async (id, answer) => {
+          await click("#fileOptions");
+          if (answer !== undefined)
+            p.once("dialog", (d) => (answer ? d.accept() : d.dismiss()));
+          await click("#" + id);
+          await p.waitForFunction(
+            () => !document.querySelector("#saveFile").disabled,
+          );
+        };
         await p.goto(url);
         await p.waitForFunction(
           () => document.querySelector("#live").textContent === "Live",
         );
         const draft = await text();
+        assert(await p.isDisabled("#revertFile"));
+        assert(await p.isDisabled("#reloadFile"));
         const modified = "kermode\nOne -> Two";
         await p.fill("#source", modified);
         assert.equal(await p.locator("#left #files").count(), 0);
@@ -153,6 +164,15 @@ const os = require("node:os");
         assert.equal(await text(), original + "\nB -> C");
         await p.reload();
         await p.waitForSelector("#docTabs .unsaved");
+        // A revert is local, even after a reload of the browser page.
+        assert(await p.isEnabled("#reloadFile"));
+        await action("revertFile", false);
+        assert.equal(await text(), original + "\nB -> C");
+        await action("revertFile", true);
+        assert.equal(await text(), original);
+        assert(await p.isDisabled("#revertFile"));
+        await click("#undo");
+        assert.equal(await text(), original + "\nB -> C");
         await p.keyboard.press("Control+s");
         await waitSaved();
         assert.equal(
@@ -160,11 +180,58 @@ const os = require("node:os");
           "\ufeffkermode\r\nA -> B\r\nB -> C",
         );
         await p.fill("#source", original + "\nC -> D");
-        fs.writeFileSync(file, "kermode\nA -> External");
+        const onDisk = "kermode\nA -> External";
+        fs.writeFileSync(file, onDisk);
+        await action("revertFile", true);
+        assert.equal(await text(), original + "\nB -> C");
+        assert.equal(fs.readFileSync(file, "utf8"), onDisk);
+        await click("#undo");
+        await action("reloadFile", false);
+        assert.equal(await text(), original + "\nC -> D");
+        await action("reloadFile", true);
+        assert.equal(await text(), onDisk);
+        assert(await p.isDisabled("#revertFile"));
+        await click("#undo");
+        assert.equal(await text(), original + "\nC -> D");
+        assert(await p.isEnabled("#revertFile"));
+        await click("#redo");
+        fs.unlinkSync(file);
+        await action("reloadFile");
+        assert.match(await p.textContent("#toast"), /Reload failed/);
+        assert.equal(await text(), onDisk);
+        fs.writeFileSync(file, onDisk);
+        await p.fill("#source", onDisk + " -> E");
+        await click("#saveFile");
+        await waitSaved();
+        assert.equal(fs.readFileSync(file, "utf8"), onDisk + " -> E");
+        fs.writeFileSync(file, onDisk);
+        await action("reloadFile");
+        assert.equal(await text(), onDisk);
+        // Ignore an outstanding read if more edits arrive before the response.
+        let releaseRead;
+        const pending = new Promise((resolve) => (releaseRead = resolve));
+        await p.route(
+          "**/files",
+          async (route) => {
+            await pending;
+            await route.continue();
+          },
+          { times: 1 },
+        );
+        await click("#fileOptions");
+        await click("#reloadFile");
+        await p.fill("#source", original + "\nC -> D");
+        releaseRead();
+        await p.waitForFunction(
+          () => !document.querySelector("#saveFile").disabled,
+        );
+        assert.equal(await text(), original + "\nC -> D");
+        fs.writeFileSync(file, original);
+
         await click("#saveFile");
         await p.waitForSelector("#fileError:visible");
         assert.match(await p.textContent("#fileError"), /changed on disk/);
-        assert.equal(fs.readFileSync(file, "utf8"), "kermode\nA -> External");
+        assert.equal(fs.readFileSync(file, "utf8"), original);
         await click("#saveAs");
         await click("#fileSubmit");
         await p.waitForFunction(() =>
@@ -215,6 +282,27 @@ const os = require("node:os");
           fs.readFileSync(path.join(root, engine.name() + ".kmd"), "utf8"),
           await text(),
         );
+        await click("#backToEditor");
+        const upload = (value) => ({
+          name: "Local.mmd",
+          mimeType: "text/plain",
+          buffer: Buffer.from("flowchart LR\nA --> " + value),
+        });
+        await p.setInputFiles("#file", upload("Original"));
+        await p.waitForFunction(() =>
+          document.querySelector("#source").value.endsWith("Original"),
+        );
+        await p.fill("#source", "flowchart LR\nA --> Draft");
+        await action("revertFile", true);
+        assert.match(await text(), /Original$/);
+        await click("#fileOptions");
+        const chooser = p.waitForEvent("filechooser");
+        await click("#reloadFile");
+        await (await chooser).setFiles(upload("New"));
+        await p.waitForFunction(
+          () => !document.querySelector("#saveFile").disabled,
+        );
+        assert.match(await text(), /New$/);
         assert.deepEqual(errors, []);
         console.log(
           engine.name(),

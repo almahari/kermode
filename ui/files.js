@@ -37,18 +37,28 @@ function setupFiles(studio) {
   function status(doc) {
     const { file, name, source } = doc;
     const dirty = file && file.saved !== source;
+    const linked = file && !file.local;
+    $("saveCopy").disabled = busy;
+    $("revertFile").disabled = busy || !dirty;
+    $("reloadFile").disabled = busy || !file;
+    $("fileHint").textContent = file
+      ? file.path
+      : "Open or save a file to enable recovery.";
     $("fileState").textContent = !file
       ? "Browser draft"
       : dirty
         ? "Unsaved changes"
-        : "Saved on server";
+        : file.local
+          ? "Local file"
+          : "Saved on server";
     $("fileLocation").textContent = file?.path || name || "Untitled";
     $("fileLocation").title = $("fileLocation").textContent;
-    $("saveCurrent").hidden = !file;
+    $("saveCurrent").hidden = !linked;
     $("saveCurrent").disabled = busy || !dirty;
     $("saveAs").disabled = $("saveFile").disabled = busy;
     $("saveFile").title =
-      (file ? "Save " + file.path : "Save to server folder") + " (Ctrl / ⌘ S)";
+      (linked ? "Save " + file.path : "Save to server folder") +
+      " (Ctrl / ⌘ S)";
     $("saveFile").classList.toggle("pendingSave", !!dirty);
   }
   function breadcrumbs() {
@@ -87,7 +97,7 @@ function setupFiles(studio) {
         : /\.k(md|ermode)$/i.test(entry.name)
           ? "Kermode"
           : "Mermaid";
-      if (path === studio.active().file?.path)
+      if (!studio.active().file?.local && path === studio.active().file?.path)
         row.setAttribute("aria-current", "true");
       row.append(title, tag);
       row.insertAdjacentHTML("beforeend", glyph("next"));
@@ -181,7 +191,7 @@ function setupFiles(studio) {
   }
   function showFiles() {
     const file = studio.active().file;
-    browse(file ? parent(file.path) : folder);
+    browse(file && !file.local ? parent(file.path) : folder);
   }
   for (const link of [$("files"), $("backToEditor")]) {
     link.onclick = (e) => {
@@ -218,7 +228,7 @@ function setupFiles(studio) {
     const { file, name } = studio.active();
     const suffix = isNative() ? ".kmd" : ".mmd";
     const suggestion =
-      file?.path.split("/").pop() ||
+      (file && ext.test(file.path) && file.path.split("/").pop()) ||
       (name || "Untitled").replace(/[\\/:*?"<>|]/g, "-");
     input.value = createFolder
       ? ""
@@ -272,12 +282,100 @@ function setupFiles(studio) {
   function saveCurrent(as = false) {
     if (busy) return;
     const doc = studio.active();
-    if (!doc.file || as) {
+    if (!doc.file || doc.file.local || as) {
       if (panel.hidden) showFiles();
       promptName(false);
     } else if (doc.file.saved === doc.source) toast("No unsaved changes");
     else write("save", doc.file.path, doc.file.version);
   }
+  async function readLocal(f) {
+    if (f.size > 1048576) throw Error("Choose a file under 1 MiB");
+    return (await f.text()).replace(/\r\n?/g, "\n");
+  }
+  // Browser uploads have no server path. Ask for the original file again.
+  function reselect(name) {
+    return new Promise((resolve, reject) => {
+      const picker = document.createElement("input");
+      picker.type = "file";
+      picker.accept = $("file").accept;
+      picker.oncancel = () => resolve(null);
+      picker.onchange = () => {
+        const file = picker.files[0];
+        if (!file) return resolve(null);
+        if (file.name !== name)
+          return reject(Error("Choose " + name + " to reload this tab."));
+        resolve(readLocal(file));
+      };
+      picker.click();
+    });
+  }
+  async function recover(reload) {
+    menus();
+    const doc = studio.active(),
+      file = doc.file;
+    if (!file || busy) return;
+    const startVersion = version;
+    busy = true;
+    status(doc);
+    try {
+      let text = file.saved,
+        revision = file.version;
+      if (reload) {
+        if (file.local) text = await reselect(file.path);
+        else {
+          const data = await requestFile("open", file.path);
+          text = data.source.replace(/\r\n?/g, "\n");
+          revision = data.version;
+        }
+      }
+      if (text === null) return;
+      if (
+        doc !== studio.active() ||
+        doc.file !== file ||
+        startVersion !== version ||
+        !panel.hidden
+      ) {
+        toast("The editor changed. Reload cancelled.");
+        return;
+      }
+      const changed = source.value !== text;
+      if (
+        changed &&
+        source.value !== file.saved &&
+        !confirm(
+          (reload ? "Reload from disk" : "Revert to saved") +
+            " and replace unsaved edits to “" +
+            file.path +
+            "”? You can undo this change.",
+        )
+      )
+        return;
+      // Undo restores the draft, but the latest disk revision remains the save target.
+      if (reload) doc.file = { ...file, saved: text, version: revision };
+      if (changed) {
+        const { selectionStart, selectionEnd, scrollTop, scrollLeft } = source;
+        source.value = text;
+        source.setSelectionRange(selectionStart, selectionEnd);
+        source.scrollTop = scrollTop;
+        source.scrollLeft = scrollLeft;
+        wantedScenario = wantedStep = 0;
+        auto = true;
+        record();
+      } else save();
+      toast(reload ? "Reloaded from disk" : "Reverted to saved copy");
+    } catch (e) {
+      toast("Reload failed. " + e.message);
+    } finally {
+      busy = false;
+      status(studio.active());
+    }
+  }
+  $("saveCopy").onclick = () => {
+    menus();
+    saveCurrent(true);
+  };
+  $("revertFile").onclick = () => recover(false);
+  $("reloadFile").onclick = () => recover(true);
   $("saveFile").onclick = $("saveCurrent").onclick = () => saveCurrent();
   $("saveAs").onclick = () => saveCurrent(true);
   $("newFolder").onclick = () => promptName(true);
@@ -312,5 +410,5 @@ function setupFiles(studio) {
     if (!panel.hidden && e.key === "Escape" && !form.hidden)
       $("fileCancel").click();
   });
-  return { route, status };
+  return { route, status, readLocal };
 }

@@ -11,9 +11,27 @@ const fs = require("node:fs");
       page.setDefaultTimeout(7500);
       await page.goto(process.env.KERMODE_URL || "http://127.0.0.1:4317");
       await page.waitForSelector("#drawing");
+      assert(!(await page.isVisible("#toggleAnimation")));
       await page.click("#walk");
       await page.click("text=Try the login example");
       assert.match(await page.textContent(".snippets code"), /api\.post/);
+      const toggle = page.locator("#toggleAnimation");
+      const sourceBefore = await page.inputValue("#source");
+      await page.click("#player .play");
+      await page.waitForFunction(
+        () => +document.querySelector("#player input").value > 100,
+      );
+      await toggle.click();
+      assert(await page.isVisible("#drawing"));
+      assert(!(await page.isVisible("#player")));
+      assert.equal(await toggle.getAttribute("aria-label"), "Show animation");
+      assert.equal(await page.getAttribute("#player .play", "title"), "Play");
+      const paused = await page.inputValue("#player input");
+      await page.click("#plus");
+      await toggle.click();
+      assert.equal(await page.inputValue("#player input"), paused);
+      assert.equal(await page.inputValue("#source"), sourceBefore);
+      assert(await page.isVisible("#player"));
       await page.click(".step-row:nth-child(2) .jump");
       assert.match(await page.textContent(".snippets code"), /SELECT id/);
       await page.click('.snippets button:text("Logs")');
@@ -30,6 +48,13 @@ const fs = require("node:fs");
       await page.click(".step-row:nth-child(3) .jump");
       assert.match(await page.textContent(".snippets code"), /status\(401\)/);
       await page.click('.snippets button:text("Logs")');
+      assert.match(
+        await page.textContent(".snippets code"),
+        /401 Unauthorized/,
+      );
+      await toggle.click();
+      await toggle.click();
+      assert.equal(await page.inputValue("#editTour"), "1");
       assert.match(
         await page.textContent(".snippets code"),
         /401 Unauthorized/,
@@ -111,6 +136,38 @@ const fs = require("node:fs");
       const source = await page.inputValue("#source");
       assert.match(source, /place UI 143/);
       assert(source.indexOf("place UI") < source.indexOf("walkthrough"));
+      await page.click("#code");
+      const broken =
+        'kermode\nA -> B\nwalkthrough "Demo" {\n  step 1 { pulse Missing }\n}';
+      const base = page.waitForResponse(
+        (r) =>
+          r.url().endsWith("/render") &&
+          r.request().postDataJSON().source === "kermode\nA -> B\n",
+      );
+      const previousImage = await page.getAttribute("#drawing", "src");
+      await page.fill("#source", broken);
+      await page.waitForSelector("#error:visible");
+      await page.waitForSelector("#toggleAnimation:visible");
+      await toggle.click();
+      assert(await page.isVisible("#drawing"));
+      assert(!(await page.isVisible("#error")));
+      assert(await page.isVisible("#diagnostic"));
+      assert.equal(await page.inputValue("#source"), broken);
+      assert.match((await (await base).json()).svg, /data-id="A"/);
+      await page.waitForFunction((old) => {
+        const image = document.getElementById("drawing");
+        return image.src !== old && image.complete && image.naturalWidth > 0;
+      }, previousImage);
+      const fixed = broken.replace("Missing", "A");
+      await page.fill("#source", fixed);
+      await page.waitForSelector('#status:text("Valid syntax")');
+      assert(await page.isVisible("#canvas"));
+      assert(!(await page.isVisible("#player")));
+      await toggle.click();
+      assert(await page.isVisible("#player"));
+      await page.fill("#source", "kermode\nA -> B");
+      await page.waitForSelector("#toggleAnimation", { state: "hidden" });
+      assert(await page.isVisible("#drawing"));
       assert.deepEqual(errors, []);
       console.log(engine.name(), "walkthrough and help passed");
     } finally {

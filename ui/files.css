@@ -402,3 +402,54 @@
     gap: 0;
   }
 }
+
+#saveGroup {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+#docBar #saveFile {
+  border-radius: 7px 0 0 7px;
+  padding-right: 5px;
+}
+#docBar #fileOptions {
+  width: 24px;
+  padding: 0;
+  border-radius: 0 7px 7px 0;
+  border-left: 1px solid var(--border);
+}
+#docBar #fileOptions i {
+  margin: 0;
+  width: 14px;
+}
+#docBar #fileOptions[aria-expanded="true"],
+#saveFile.pendingSave + #fileOptions {
+  background: #ede8ff;
+  color: var(--purple);
+}
+#fileMenu {
+  width: min(226px, calc(100cqw - 108px));
+}
+#docBar #fileMenu button {
+  padding: 0 9px;
+  height: 35px;
+  gap: 9px;
+}
+#fileMenu button i {
+  color: #71698b;
+}
+#fileHint {
+  font-size: 12px;
+  color: #71698b;
+  line-height: 1.45;
+  border-top: 1px solid var(--border);
+  margin: 5px 3px 0;
+  padding: 8px 6px 3px;
+  overflow-wrap: anywhere;
+}
+@container (max-width:330px) {
+  #fileMenu {
+    right: -64px;
+    width: min(216px, calc(100cqw - 52px));
+  }
+}
