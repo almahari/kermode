@@ -23,6 +23,15 @@ const url = process.env.KERMODE_URL || "http://127.0.0.1:4317";
       await p.waitForSelector(".scene-info details");
       assert.match(await p.textContent(".scene-info"), /order-42/);
       assert.match(await p.textContent(".executing"), /const body/);
+      await p.click(".walk-all");
+      const blocks = p.locator(".walk-overview li:first-child code");
+      assert.equal(await blocks.count(), 1);
+      assert.match(await blocks.innerText(), /const body/);
+      assert.deepEqual(
+        await p.locator(".walk-overview .choice").allTextContents(),
+        ["Save → Saved", "Timeout → Database unavailable"],
+      );
+      await p.click(".walk-close");
       await p.fill("#player input", "2300");
       assert.match(await p.textContent(".executing"), /await post/);
       await p.click(".play");
@@ -86,7 +95,9 @@ const url = process.env.KERMODE_URL || "http://127.0.0.1:4317";
       );
       await offline.click(".play");
       await offline.fill("input", "6500");
-      await offline.click("button:text('Save →')");
+      await offline.click(".walk-all");
+      await offline.click(".walk-overview .choice:text('Save → Saved')");
+      assert(!(await offline.isVisible(".walk-overview")));
       assert.match(await offline.textContent(".scene-info table"), /pending/);
       await offline.close();
       const bad = await p.request.post(url + "/render", {

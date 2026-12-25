@@ -155,6 +155,15 @@ pub struct Step {
     pub title: String,
     pub description: String,
     pub snippets: Vec<Snippet>,
+    pub branches: Vec<Branch>,
+}
+#[derive(Serialize, Debug)]
+pub struct Branch {
+    pub id: usize,
+    pub parent: usize,
+    pub name: String,
+    pub description: String,
+    pub color: String,
 }
 #[derive(Serialize, Debug)]
 pub struct Snippet {
@@ -173,6 +182,8 @@ pub struct Event {
     pub color: String,
     pub description: String,
     pub branch: String,
+    #[serde(rename = "branchId")]
+    pub branch_id: usize,
     pub edge: Option<usize>,
     pub reverse: bool,
 }
@@ -341,6 +352,7 @@ struct Settings {
     duration: u64,
     color: String,
     branch: String,
+    branch_id: usize,
     description: String,
     title: String,
 }
@@ -379,6 +391,7 @@ impl Block<'_> {
 struct Compiler<'a> {
     scene: &'a Scene,
     tour: Tour,
+    branches: Vec<Branch>,
     work: usize,
 }
 impl Compiler<'_> {
@@ -387,7 +400,7 @@ impl Compiler<'_> {
             return Err(format!("Line {}: add an action inside the block", b.first));
         }
         for child in b.actions() {
-            t = self.action(child, t, s).map_err(|e| {
+            t = self.action(child, t, s, false).map_err(|e| {
                 if e.starts_with("Line ") {
                     e
                 } else {
@@ -397,7 +410,13 @@ impl Compiler<'_> {
         }
         Ok(t)
     }
-    fn action(&mut self, b: &Block, t: u64, parent: &Settings) -> Result<u64> {
+    fn action(
+        &mut self,
+        b: &Block,
+        t: u64,
+        parent: &Settings,
+        parallel_child: bool,
+    ) -> Result<u64> {
         self.work += 1;
         if self.work > 2048 {
             return Err("Walkthrough exceeds 2048 expanded actions".into());
@@ -405,6 +424,22 @@ impl Compiler<'_> {
         let mut s = parent.clone();
         s.read(b)?;
         let h = b.head.as_slice();
+        // The expansion index stays unique across repeats, even when names and times coincide.
+        let named = matches!(h, ["branch", _]);
+        if parallel_child || named {
+            let name = if named { label(h[1])? } else { s.title.clone() };
+            if named {
+                s.branch = name.clone();
+            }
+            s.branch_id = self.work;
+            self.branches.push(Branch {
+                id: s.branch_id,
+                parent: parent.branch_id,
+                name,
+                description: s.description.clone(),
+                color: s.color.clone(),
+            });
+        }
         match h {
             ["parallel"] | ["parallel", "wait", _] => {
                 let mut finishes = vec![];
@@ -415,7 +450,7 @@ impl Compiler<'_> {
                             ["#7044ed", "#008f7a", "#df6b19", "#ce3671", "#3173db"][i % 5].into()
                     }
                     finishes.push(
-                        self.action(child, t, &branch)
+                        self.action(child, t, &branch, true)
                             .map_err(|e| format!("Line {}: {e}", child.first))?,
                     );
                 }
@@ -436,10 +471,7 @@ impl Compiler<'_> {
                     .copied()
                     .ok_or("Invalid number of branches to wait for".into());
             }
-            ["branch", name] => {
-                s.branch = label(name)?;
-                return self.sequence(b, t, &s);
-            }
+            ["branch", _] => return self.sequence(b, t, &s),
             ["background"] => {
                 self.sequence(b, t, &s)?;
                 return Ok(t);
@@ -517,6 +549,7 @@ impl Compiler<'_> {
             edge: if internal { None } else { edge },
             reverse,
             branch: s.branch,
+            branch_id: s.branch_id,
             description: s.description,
             color: if s.color.is_empty() {
                 "#7445ee".into()
@@ -552,6 +585,7 @@ pub fn compile(tail: &str, first: usize, scene: &Scene) -> Result<Vec<Tour>> {
         let mut c = Compiler {
             tour,
             scene,
+            branches: vec![],
             work: 0,
         };
         let mut t = 0;
@@ -590,6 +624,7 @@ pub fn compile(tail: &str, first: usize, scene: &Scene) -> Result<Vec<Tour>> {
                 },
                 description,
                 snippets: step.snippets,
+                branches: std::mem::take(&mut c.branches),
             });
         }
         if c.tour.steps.is_empty() {
@@ -722,6 +757,17 @@ step "Next" {{ flow B -> C duration 1s }}"#
             assert_eq!(tour.steps[1].start, expected);
             assert_eq!(tour.duration, (expected + 1000).max(3000));
             assert_eq!(tour.events.len(), 5);
+            let branches = &tour.steps[0].branches;
+            assert_eq!(branches.len(), 3);
+            assert_eq!(branches[0].name, "Database");
+            assert!(tour.steps[1].branches.is_empty());
+            assert_eq!(
+                tour.events
+                    .iter()
+                    .filter(|e| e.branch_id == branches[0].id)
+                    .count(),
+                2
+            );
             assert!(
                 tour.events
                     .iter()

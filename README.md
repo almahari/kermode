@@ -68,6 +68,7 @@ In a Kermode flow or a simple Mermaid flowchart, drag a shape to move it. Arrows
 - Align centers using the dashed guides. **Snap** adds a 20-unit grid. Hold **Shift** to move along one axis, **Alt** (Option on Mac) to ignore snapping, or press **Esc** to cancel.
 - Drag empty canvas space to pan. Use **Fit** to bring the whole diagram back into view.
 - Select a pinned shape and click the crossed-out pin in Preview or **Style → Reset position** to restore automatic placement and keep its colors. **Reset node** also clears standalone style overrides.
+- Choose **All steps** beside the step counter to pause and see every step in the current scenario. Parallel branches appear under the step that starts them, even when they finish later. Select a step title to jump to it, select a choice to follow its destination scenario, or press **Esc** to keep your place. You can copy individual code and log blocks or choose **Hide code & logs** for a shorter list. This also works in exported HTML.
 - Choose **Hide animation** in Preview to pause the walkthrough and see the full diagram with zoom and pan. **Show animation** returns to the paused player. This choice applies to the current tab during editing and leaves exports unchanged. If a walkthrough fails to render, you can still view a valid base diagram while the editor shows the error.
 - Dragging a walkthrough shape pauses playback. The placement applies to every step and scenario.
 

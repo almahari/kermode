@@ -119,6 +119,8 @@ const lessons = [
     {
       "How do I use the visual editor?":
         "Choose Walkthrough → Create walkthrough. Enter a title and explanation, choose an action and node, then click Insert. Add actions in order or use Run together. Save the step. Drag steps to reorder them. Select a step or a timeline bar to seek.",
+      "How do I see all the steps?":
+        "Select All steps beside the step counter to pause playback. Use the scenario menu in the header to switch to another scenario and start at its first step. Each step lists its branches, code and logs. Select a choice to follow its destination scenario. Hide code & logs keeps the branches visible. Select a step title to jump to its start, or press Escape to keep your place.",
       "Can I see the whole diagram without playback?":
         "In Preview, choose Hide animation to pause the walkthrough and use the static diagram with zoom and pan. Show animation brings the player back. If the walkthrough has an error, the base diagram can still be viewed while you fix the code.",
       "How do I add code or logs?":

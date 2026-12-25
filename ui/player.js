@@ -29,12 +29,27 @@ function passiveSvg(markup) {
   );
 }
 
+function addPlayerText(parent, tag, text, cls = "") {
+  const el = document.createElement(tag);
+  el.className = cls;
+  el.textContent = text;
+  parent.append(el);
+  return el;
+}
+
 // Shared by the editor, guide and standalone HTML. Time is always absolute.
 // Re-evaluating visibility and active actions makes backwards seeks deterministic.
 function createPlayer(root, data, initial = 0, onChange = () => {}) {
   root.innerHTML = `<div class="stage"></div>
     <div class="walk-panel">
-      <div class="walk-header"><span class="walk-count"></span><select aria-label="Scenario"></select></div>
+      <div class="walk-header">
+        <button class="walk-all" aria-haspopup="dialog">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 3h1m3 0h8M2 8h1m3 0h8M2 13h1m3 0h8"/>
+          </svg>All steps
+        </button>
+        <span class="walk-count"></span><select aria-label="Scenario"></select>
+      </div>
       <div class="walk-copy" aria-live="polite"><strong></strong><p></p><div class="lanes"></div><div class="scene-info" hidden></div><div class="snippets" hidden></div></div>
       <input aria-label="Playback position" type="range" min="0" step="1" value="0">
       <div class="walk-controls">
@@ -43,10 +58,23 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
         <output></output><button title="Loop" aria-pressed="false">↻</button>
         <select aria-label="Speed"><option>0.5×</option><option selected>1×</option><option>1.5×</option><option>2×</option><option>3×</option></select>
       </div>
+      <dialog class="walk-overview" aria-label="Walkthrough steps">
+        <div>
+          <div><small></small><strong></strong></div>
+          <div class="walk-overview-tools">
+            <button class="walk-toggle-snippets" hidden>Hide code &amp; logs</button>
+          </div>
+          <button class="walk-close" aria-label="Close step list">×</button>
+        </div>
+        <ol></ol>
+      </dialog>
     </div>`;
   const get = (q) => root.querySelector(q);
-  const [restart, previous, play, next, loop] = root.querySelectorAll("button");
-  const [scenario, speed] = root.querySelectorAll("select");
+  const [restart, previous, play, next, loop] = root.querySelectorAll(
+    ".walk-controls button",
+  );
+  const scenario = get(".walk-header select");
+  const speed = get(".walk-controls select");
   const scenes = createScenePanel(root, data, pause, choose, speed);
   const range = get("input"),
     stage = get(".stage");
@@ -81,12 +109,15 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
     then,
     step = -1,
     last = "";
-  function showSnippets(snippets) {
-    const panel = get(".snippets");
-    panel.replaceChildren();
-    panel.hidden = !snippets.length;
-    get(".walk-copy").scrollTop = 0;
-    if (panel.hidden) return;
+  function visibleSnippets(step) {
+    return step.snippets.filter(
+      (s) => !["scene", "narration"].includes(s.language),
+    );
+  }
+  function snippetLabel(language) {
+    return /^logs?$/i.test(language) ? "Logs" : language || "Code";
+  }
+  function snippetPanel(panel) {
     const bar = document.createElement("div");
     const pre = document.createElement("pre");
     const code = document.createElement("code");
@@ -95,23 +126,7 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
     pre.append(code);
     pre.onpointerdown = pause;
     panel.append(bar, pre);
-    const buttons = snippets.map(({ language }, i) => {
-      const button = document.createElement("button");
-      const label = /^logs?$/i.test(language) ? "Logs" : language || "Code";
-      button.textContent = (snippets.length > 1 ? i + 1 + " · " : "") + label;
-      button.onclick = () => {
-        pause();
-        select(i);
-      };
-      bar.append(button);
-      return button;
-    });
-    function select(i) {
-      buttons.forEach((b, j) => b.setAttribute("aria-pressed", i === j));
-      scenes.code(code, snippets[i].text);
-      pre.scrollTop = pre.scrollLeft = 0;
-      copy.textContent = "Copy";
-    }
+    copy.textContent = "Copy";
     copy.onclick = async () => {
       pause();
       try {
@@ -123,6 +138,32 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
       }
     };
     bar.append(copy);
+    return { bar, code, pre, copy };
+  }
+  function showSnippets(snippets) {
+    const panel = get(".walk-copy .snippets");
+    panel.replaceChildren();
+    panel.hidden = !snippets.length;
+    get(".walk-copy").scrollTop = 0;
+    if (panel.hidden) return;
+    const { bar, code, pre, copy } = snippetPanel(panel);
+    const buttons = snippets.map(({ language }, i) => {
+      const button = document.createElement("button");
+      button.textContent =
+        (snippets.length > 1 ? i + 1 + " · " : "") + snippetLabel(language);
+      button.onclick = () => {
+        pause();
+        select(i);
+      };
+      bar.insertBefore(button, copy);
+      return button;
+    });
+    function select(i) {
+      buttons.forEach((b, j) => b.setAttribute("aria-pressed", i === j));
+      scenes.code(code, snippets[i].text);
+      pre.scrollTop = pre.scrollLeft = 0;
+      copy.textContent = "Copy";
+    }
     select(0);
   }
   function display(t, force = -1, hold = false) {
@@ -146,11 +187,7 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
     if (step !== idx || signature !== last) {
       if (step !== idx) {
         scenes.show(idx, time, playing);
-        showSnippets(
-          tour.steps[idx].snippets.filter(
-            (s) => !["scene", "narration"].includes(s.language),
-          ),
-        );
+        showSnippets(visibleSnippets(tour.steps[idx]));
       }
       step = idx;
       last = signature;
@@ -294,6 +331,121 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
   function jump(idx) {
     if (tour.steps[idx]) seek(tour.steps[idx].start, idx);
   }
+  const overview = get(".walk-overview");
+  const list = overview.querySelector("ol");
+  const overviewScenario = scenario.cloneNode(true);
+  if (data.tours.length > 1) {
+    overviewScenario.setAttribute("aria-label", "Walkthrough scenario");
+    overviewScenario.onchange = () => choose(overviewScenario.selectedIndex);
+    get(".walk-overview-tools").prepend(overviewScenario);
+  }
+  get(".walk-close").onclick = () => overview.close();
+  const toggleSnippets = get(".walk-toggle-snippets");
+  toggleSnippets.onclick = () => {
+    const hidden = list.classList.toggle("summary-only");
+    toggleSnippets.textContent = hidden
+      ? "Show code & logs"
+      : "Hide code & logs";
+    list.querySelector("[aria-current]").scrollIntoView({ block: "nearest" });
+  };
+  overview.onclose = () => {
+    if (!overview.open) list.replaceChildren();
+  };
+  overview.onkeydown = (event) => {
+    // Escape dismisses the dialog without leaving preview-only mode.
+    if (event.key === "Escape") event.stopPropagation();
+  };
+  function showPaths(item, i, eventsByBranch) {
+    const branches = tour.steps[i].branches || [];
+    const choices = scenes.choices(i);
+    if (!branches.length && !choices.length) return;
+    const paths = document.createElement("div");
+    paths.className = "walk-paths";
+    item.append(paths);
+    if (branches.length) addPlayerText(paths, "small", "Branches");
+    const parents = new Map();
+    branches.forEach((branch, j) => {
+      const row = addPlayerText(
+        parents.get(branch.parent) || paths,
+        "div",
+        "",
+        "walk-branch",
+      );
+      parents.set(branch.id, row);
+      const events = eventsByBranch.get(branch.id) || [];
+      row.style.borderColor = branch.color || events[0]?.color || "#7445ee";
+      addPlayerText(row, "b", branch.name || "Branch " + (j + 1));
+      if (branch.description) addPlayerText(row, "div", branch.description);
+      for (const e of events) {
+        const action = e.to ? e.from + " → " + e.to : e.action + " " + e.from;
+        const line = addPlayerText(row, "div", action, "walk-action");
+        addPlayerText(line, "small", (e.end - e.start) / 1000 + "s");
+        if (e.description && e.description !== branch.description)
+          addPlayerText(row, "div", e.description);
+      }
+    });
+    if (choices.length) addPlayerText(paths, "small", "Choices");
+    for (const [label, target] of choices) {
+      const button = addPlayerText(
+        paths,
+        "button",
+        label + " → " + target,
+        "choice",
+      );
+      button.onclick = () => {
+        overview.close();
+        choose(data.tours.findIndex((t) => t.name === target));
+      };
+    }
+  }
+  function renderOverview() {
+    overview.querySelector("strong").textContent = tour.name;
+    overview.querySelector("small").textContent =
+      tour.steps.length === 1 ? "1 step" : tour.steps.length + " steps";
+    list.replaceChildren();
+    const eventsByBranch = new Map();
+    for (const event of tour.events) {
+      if (!event.branchId) continue;
+      if (!eventsByBranch.has(event.branchId))
+        eventsByBranch.set(event.branchId, []);
+      eventsByBranch.get(event.branchId).push(event);
+    }
+    tour.steps.forEach((s, i) => {
+      const { title, description, start, end } = s;
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.innerHTML =
+        '<span class="walk-number"></span><b></b><small></small><span class="walk-description"></span>';
+      button.querySelector(".walk-number").textContent = i + 1;
+      button.querySelector("b").textContent = title;
+      button.querySelector(".walk-description").textContent = description;
+      button.querySelector("small").textContent = (end - start) / 1000 + "s";
+      if (i === step) button.setAttribute("aria-current", "step");
+      button.onclick = () => {
+        overview.close();
+        jump(i);
+      };
+      item.append(button);
+      showPaths(item, i, eventsByBranch);
+      for (const snippet of visibleSnippets(s)) {
+        const panel = document.createElement("div");
+        panel.className = "snippets";
+        const { bar, code } = snippetPanel(panel);
+        bar.prepend(snippetLabel(snippet.language));
+        code.textContent = snippet.text;
+        item.append(panel);
+      }
+      list.append(item);
+    });
+    toggleSnippets.hidden = !list.querySelector(".snippets");
+    list.scrollTop = 0;
+  }
+  get(".walk-all").onclick = () => {
+    pause();
+    renderOverview();
+    overview.showModal();
+    list.querySelector("[aria-current]").focus();
+  };
   play.onclick = () => {
     if (playing) {
       pause();
@@ -322,12 +474,14 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
   range.oninput = () => seek(+range.value);
   function choose(idx) {
     scenario.selectedIndex = idx;
+    overviewScenario.selectedIndex = idx;
     tour = data.tours[idx];
     scenes.load(tour);
     range.max = tour.duration;
     step = -1;
     last = "";
     jump(0);
+    if (overview.open) renderOverview();
   }
   scenario.onchange = () => choose(scenario.selectedIndex);
   choose(initial);
@@ -365,16 +519,9 @@ function createScenePanel(root, data, pause, choose, speed) {
     highlight = -1,
     details,
     paused = true;
-  function add(parent, tag, text, cls = "") {
-    const el = document.createElement(tag);
-    el.className = cls;
-    el.textContent = text;
-    parent.append(el);
-    return el;
-  }
   const printable = (value) =>
     typeof value === "string" ? value : JSON.stringify(value);
-  const audio = add(
+  const audio = addPlayerText(
     root.querySelector(".walk-header"),
     "button",
     "Sound off",
@@ -480,32 +627,33 @@ function createScenePanel(root, data, pause, choose, speed) {
       }
     }
     if (state.status)
-      add(
+      addPlayerText(
         panel,
         "span",
         state.status,
         /error|timeout|failure/i.test(state.status) ? "failed" : "ok",
       );
-    if (trace) add(panel, "span", "Trace " + trace);
-    if (state.breakpoint) add(panel, "span", "Breakpoint");
-    if (recording) add(panel, "span", "Narration");
+    if (trace) addPlayerText(panel, "span", "Trace " + trace);
+    if (state.breakpoint) addPlayerText(panel, "span", "Breakpoint");
+    if (recording) addPlayerText(panel, "span", "Narration");
     for (const [key, value] of vars)
-      add(panel, "span", key + " = " + printable(value));
+      addPlayerText(panel, "span", key + " = " + printable(value));
     for (const [key, values] of queues) {
-      const row = add(panel, "div", "", "queue");
-      add(row, "b", key + "  ·  " + values.length);
+      const row = addPlayerText(panel, "div", "", "queue");
+      addPlayerText(row, "b", key + "  ·  " + values.length);
       const before = (previousQueues.get(key) ?? values).map(printable);
       for (const value of values) {
         const label = printable(value),
           existing = before.indexOf(label);
-        add(row, "span", label, existing < 0 ? "entering" : "");
+        addPlayerText(row, "span", label, existing < 0 ? "entering" : "");
         if (existing >= 0) before.splice(existing, 1);
       }
-      for (const label of before) add(row, "span", label + " →", "leaving");
+      for (const label of before)
+        addPlayerText(row, "span", label + " →", "leaving");
     }
     for (const [name, rows] of tables) {
-      const table = add(panel, "table", "");
-      add(table, "caption", name + " · " + rows.size + " rows");
+      const table = addPlayerText(panel, "table", "");
+      addPlayerText(table, "caption", name + " · " + rows.size + " rows");
       for (const [id, value] of rows) {
         const row = table.insertRow();
         row.insertCell().textContent = id;
@@ -522,19 +670,22 @@ function createScenePanel(root, data, pause, choose, speed) {
         }
       }
     }
-    for (const [label, target] of Object.entries(state.choices || {})) {
-      const b = add(panel, "button", label + " →", "choice");
+    for (const [label, target] of choices(i)) {
+      const b = addPlayerText(panel, "button", label + " →", "choice");
       b.onclick = () => choose(data.tours.findIndex((t) => t.name === target));
     }
     for (const field of ["request", "response", "payload"]) {
       if (!Object.hasOwn(state, field)) continue;
-      const item = add(panel, "details", "");
+      const item = addPlayerText(panel, "details", "");
       details ??= item;
-      add(item, "summary", field[0].toUpperCase() + field.slice(1));
-      add(item, "pre", JSON.stringify(state[field], null, 2));
+      addPlayerText(item, "summary", field[0].toUpperCase() + field.slice(1));
+      addPlayerText(item, "pre", JSON.stringify(state[field], null, 2));
       item.querySelector("summary").onclick = pause;
     }
     panel.hidden = !panel.childElementCount;
+  }
+  function choices(i) {
+    return Object.entries(states[i].choices || {});
   }
   function code(el, text) {
     el.replaceChildren();
@@ -546,7 +697,7 @@ function createScenePanel(root, data, pause, choose, speed) {
     }
     lines = text
       .split("\n")
-      .map((line, i) => add(el, "span", (i ? "\n" : "") + line));
+      .map((line, i) => addPlayerText(el, "span", (i ? "\n" : "") + line));
     update(clock);
   }
   function update(time) {
@@ -600,6 +751,7 @@ function createScenePanel(root, data, pause, choose, speed) {
   return {
     load,
     show,
+    choices,
     code,
     update,
     packet,

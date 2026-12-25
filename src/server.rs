@@ -67,6 +67,10 @@ fn handle(
             include_bytes!("../ui/reference.js").to_vec(),
         )),
         (&Method::Get, "/help.css") => Ok(("text/css", include_bytes!("../ui/help.css").to_vec())),
+        (&Method::Get, "/favicon.ico") => Ok((
+            "image/x-icon",
+            include_bytes!("../assets/kermode.ico").to_vec(),
+        )),
         (&Method::Get, "/bear.png") => Ok((
             "image/png",
             include_bytes!("../assets/kermode-bear.png").to_vec(),

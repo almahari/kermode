@@ -42,10 +42,20 @@ if (args is ["--smoke", var folder])
         {
             BaseAddress = new Uri(url),
         };
-        Check(
-            (await http.GetStringAsync("/files")).Contains("id=\"fileBrowser\""),
-            "Files page unavailable"
-        );
+        foreach (string route in new[] { "/", "/files", "/help" })
+        {
+            string page = await http.GetStringAsync(route);
+            Check(page.Contains("href=\"/favicon.ico\""), $"Missing favicon on {route}");
+            if (route == "/files")
+                Check(page.Contains("id=\"fileBrowser\""), "Files page unavailable");
+            if (route == "/")
+                Check(page.Contains("Kermode"), "Editor unavailable");
+        }
+        using var favicon = await http.GetAsync("/favicon.ico");
+        favicon.EnsureSuccessStatusCode();
+        Check(favicon.Content.Headers.ContentType?.MediaType == "image/x-icon", "Favicon type");
+        byte[] icon = await favicon.Content.ReadAsByteArrayAsync();
+        Check(icon is [0, 0, 1, 0, ..] && icon.Length > 22, "Missing ICO data");
         var requests = Enumerable
             .Range(0, 16)
             .Select(async i =>
@@ -61,7 +71,6 @@ if (args is ["--smoke", var folder])
             })
             .ToArray();
         await Task.WhenAll(requests);
-        Check((await http.GetStringAsync("/")).Contains("Kermode"), "Editor unavailable");
         async Task<JsonElement> Files(object request)
         {
             using var response = await http.PostAsJsonAsync("/files", request);
@@ -433,6 +442,14 @@ foreach (var (join, expected) in new[] { ("all", 3000), ("any", 500), ("none", 0
     Check(
         tour.Events.Count == 5 && tour.Events.Any(e => e.Reverse && e.End == 3000),
         "reverse flow"
+    );
+    var branches = tour.Steps[0].Branches;
+    Check(
+        branches.Count == 3
+            && branches[0].Name == "Lookup"
+            && tour.Steps[1].Branches.Count == 0
+            && tour.Events.Count(e => e.BranchId == branches[0].Id) == 2,
+        "Branches stay with their source step for wait " + join
     );
 }
 var repeat = Script(

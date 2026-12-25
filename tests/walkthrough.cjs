@@ -32,8 +32,50 @@ const fs = require("node:fs");
       assert.equal(await page.inputValue("#player input"), paused);
       assert.equal(await page.inputValue("#source"), sourceBefore);
       assert(await page.isVisible("#player"));
-      await page.click(".step-row:nth-child(2) .jump");
+      const allSteps = page.getByRole("button", { name: "All steps" });
+      const overview = page.getByRole("dialog", { name: "Walkthrough steps" });
+      const switcher = overview.getByRole("combobox", {
+        name: "Walkthrough scenario",
+      });
+      const rows = overview.locator("li > button");
+      await page.click("#player .play");
+      await allSteps.click();
+      assert.equal(await page.getAttribute("#player .play", "title"), "Play");
+      assert.equal(await rows.count(), 5);
+      assert.equal(await switcher.inputValue(), "0");
+      assert.equal(await rows.first().getAttribute("aria-current"), "step");
+      assert.match(await rows.nth(1).textContent(), /stored password hash/);
+      const blocks = overview.locator("li").nth(1).locator("code");
+      assert.equal(await blocks.count(), 2);
+      assert.match(await blocks.first().innerText(), /SELECT id/);
+      assert.match(await blocks.last().innerText(), /8 ms/);
+      const branches = overview.locator("li").nth(3).locator(".walk-branch");
+      assert.deepEqual(await branches.locator("b").allTextContents(), [
+        "Session",
+        "Audit",
+      ]);
+      assert.match(await branches.first().innerText(), /auth → token/);
+      assert.match(await branches.first().innerText(), /token → auth/);
+      assert.match(await branches.last().innerText(), /Record the sign-in/);
+      assert.match(await branches.last().innerText(), /2\.5s/);
+      const position = await page.inputValue("#player input");
+      await overview.getByText("Hide code & logs").click();
+      assert(!(await blocks.first().isVisible()));
+      assert(await branches.first().isVisible());
+      await overview.getByText("Show code & logs").click();
+      assert(await blocks.last().isVisible());
+      assert.equal(await page.inputValue("#player input"), position);
+      await rows.nth(1).click();
+      assert(!(await overview.isVisible()));
+      assert.equal(await page.inputValue("#player input"), "2000");
+      assert(await page.isVisible(".step-row:nth-child(2).current"));
       assert.match(await page.textContent(".snippets code"), /SELECT id/);
+      await allSteps.click();
+      assert.equal(await rows.nth(1).getAttribute("aria-current"), "step");
+      await page.keyboard.press("Escape");
+      await overview.waitFor({ state: "hidden" });
+      assert.equal(await page.inputValue("#player input"), "2000");
+      assert.equal(await page.inputValue("#source"), sourceBefore);
       await page.click('.snippets button:text("Logs")');
       assert.match(await page.textContent(".snippets code"), /8 ms/);
       await page.click(".step-row:nth-child(4) .jump");
@@ -45,7 +87,35 @@ const fs = require("node:fs");
       assert.equal(await page.locator("#player circle").count(), 2);
       await page.selectOption("#editTour", "1");
       assert.match(await page.textContent(".walk-copy strong"), /Attempt/);
-      await page.click(".step-row:nth-child(3) .jump");
+      await allSteps.click();
+      assert.equal(await rows.count(), 3);
+      assert.equal(await overview.locator(".walk-branch").count(), 0);
+      assert.equal(await switcher.inputValue(), "1");
+      await switcher.selectOption({ label: "Successful login" });
+      assert(await overview.isVisible());
+      assert.equal(
+        await overview.locator("strong").innerText(),
+        "Successful login",
+      );
+      assert.equal(await rows.count(), 5);
+      assert.equal(await branches.count(), 2);
+      assert.equal(await page.inputValue("#editTour"), "0");
+      assert.equal(await page.inputValue(".walk-header select"), "0");
+      assert.equal(await page.inputValue("#player input"), "0");
+      assert.equal(await rows.first().getAttribute("aria-current"), "step");
+      await switcher.selectOption({ label: "Invalid password" });
+      assert.equal(
+        await overview.locator("strong").innerText(),
+        "Invalid password",
+      );
+      assert.equal(await rows.count(), 3);
+      assert.equal(await page.inputValue(".walk-header select"), "1");
+      assert.equal(await page.inputValue("#editTour"), "1");
+      assert.match(
+        await overview.locator("li").last().innerText(),
+        /401 Unauthorized/,
+      );
+      await rows.last().click();
       assert.match(await page.textContent(".snippets code"), /status\(401\)/);
       await page.click('.snippets button:text("Logs")');
       assert.match(
@@ -101,6 +171,18 @@ const fs = require("node:fs");
       );
       await offline.click(".play");
       assert.equal(await offline.inputValue("[aria-label=Scenario]"), "1");
+      await offline.click(".walk-all");
+      await offline.selectOption(".walk-overview select", "0");
+      assert.equal(await offline.locator(".walk-overview li").count(), 5);
+      await offline.selectOption(".walk-overview select", "1");
+      assert.equal(await offline.locator(".walk-overview li").count(), 4);
+      assert.deepEqual(
+        await offline
+          .locator(".walk-overview li:nth-child(3) code")
+          .allTextContents(),
+        [code, logs],
+      );
+      await offline.click(".walk-overview li:first-child > button");
       await offline.click('[title="Next step"]');
       await offline.click('[title="Next step"]');
       assert.equal(await offline.textContent(".snippets code"), code);

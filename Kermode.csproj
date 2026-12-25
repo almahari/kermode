@@ -18,7 +18,7 @@
     <PackageReference Include="Wasmtime" Version="[51.0.2]" />
     <Compile Include="dotnet/*.cs" />
     <InternalsVisibleTo Include="Kermode.Tests" />
-    <EmbeddedResource Include="ui/*;assets/*.png;dotnet/deps/naiad.wasm.gz" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="ui/*;assets/*.png;assets/kermode.ico;dotnet/deps/naiad.wasm.gz" LogicalName="%(Filename)%(Extension)" />
     <Content Include="licenses/*;skills/kermode-diagrams/SKILL.md;README.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="IncludeRuntimeNotices" AfterTargets="Publish" Condition="'$(SelfContained)' == 'true'">

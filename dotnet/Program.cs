@@ -230,6 +230,7 @@ internal static class Program
         Asset("/help", "help.html", "text/html; charset=utf-8");
         Asset("/examples", "examples.json", "application/json");
         Asset("/examples/kermode", "kermode.json", "application/json");
+        Asset("/favicon.ico", "kermode.ico", "image/x-icon");
         Asset("/bear.png", "kermode-bear.png", "image/png");
         Asset("/guides.png", "guides.png", "image/png");
         foreach (

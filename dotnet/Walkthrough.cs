@@ -2,6 +2,8 @@ namespace Kermode;
 
 internal record Snippet(int First, int Last, string Language, string Text);
 
+internal record Branch(int Id, int Parent, string Name, string Description, string Color);
+
 internal record Step(
     int First,
     int Last,
@@ -9,7 +11,8 @@ internal record Step(
     long End,
     string Title,
     string Description,
-    List<Snippet> Snippets
+    List<Snippet> Snippets,
+    List<Branch> Branches
 );
 
 internal record Cue(
@@ -21,6 +24,7 @@ internal record Cue(
     string Color,
     string Description,
     string Branch,
+    int BranchId,
     int? Edge,
     bool Reverse
 );
@@ -148,7 +152,8 @@ internal sealed class Walkthrough(Scene scene)
         string Color = "",
         string Title = "",
         string Description = "",
-        string Branch = ""
+        string Branch = "",
+        int BranchId = 0
     )
     {
         public Settings Set(string key, string value) =>
@@ -178,6 +183,7 @@ internal sealed class Walkthrough(Scene scene)
     }
 
     private readonly List<Cue> events = [];
+    private List<Branch> branches = [];
     private readonly SortedSet<long> pauses = [];
     private int actions;
 
@@ -190,12 +196,20 @@ internal sealed class Walkthrough(Scene scene)
         return t;
     }
 
-    private long Action(Block b, long t, Settings parent)
+    private long Action(Block b, long t, Settings parent, bool parallelChild = false)
     {
         if (++actions > 2048)
             throw Error("Walkthrough exceeds 2048 expanded actions");
         var s = parent.Read(b);
         string[] h = b.Head;
+        // Keep branches tied to their originating step, even across early joins.
+        bool named = h is ["branch", _];
+        if (parallelChild || named)
+        {
+            var name = named ? Label(h[1]) : s.Title;
+            s = s with { BranchId = actions, Branch = named ? name : s.Branch };
+            branches.Add(new(s.BranchId, parent.BranchId, name, s.Description, s.Color));
+        }
         switch (h)
         {
             case ["parallel"] or ["parallel", "wait", _]:
@@ -206,7 +220,7 @@ internal sealed class Walkthrough(Scene scene)
                     var branch = s;
                     if (s.Color == "" && !child.Body.Any(p => p.Head[0] == "color"))
                         branch = s with { Color = colors[finishes.Count % colors.Length] };
-                    finishes.Add(At(child.First, () => Action(child, t, branch)));
+                    finishes.Add(At(child.First, () => Action(child, t, branch, true)));
                 }
                 if (finishes.Count == 0)
                     throw Error("Add a parallel action");
@@ -219,8 +233,8 @@ internal sealed class Walkthrough(Scene scene)
                     "any" => finishes[0],
                     var wanted => finishes[Count(wanted, finishes.Count) - 1],
                 };
-            case ["branch", var name]:
-                return Sequence(b, t, s with { Branch = Label(name) });
+            case ["branch", _]:
+                return Sequence(b, t, s);
             case ["background"]:
                 Sequence(b, t, s);
                 return t;
@@ -282,6 +296,7 @@ internal sealed class Walkthrough(Scene scene)
                 s.Color == "" ? "#7445ee" : s.Color,
                 s.Description,
                 s.Branch,
+                s.BranchId,
                 edge,
                 reverse
             )
@@ -303,6 +318,7 @@ internal sealed class Walkthrough(Scene scene)
                 title = At(step.First, () => Label(h[1]));
             var s = new Settings(Title: title).Read(step);
             long start = t;
+            branches = [];
             t = Sequence(step, t, s with { Title = "", Description = "" });
             steps.Add(
                 new(
@@ -312,7 +328,8 @@ internal sealed class Walkthrough(Scene scene)
                     t,
                     s.Title == "" ? $"Step {steps.Count + 1}" : s.Title,
                     s.Description,
-                    step.Snippets
+                    step.Snippets,
+                    branches
                 )
             );
         }
