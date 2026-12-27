@@ -583,6 +583,27 @@ function arrowSymbol(key) {
     </svg>`;
 }
 
+function exampleCopyButton(language, name, source) {
+  const copy = document.createElement("button");
+  copy.textContent = "Copy";
+  copy.title = "Copy full example";
+  copy.setAttribute("aria-label", "Copy " + language + " " + name + " example");
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(source);
+      copy.textContent = "Copied";
+      $("#copyStatus").textContent = name + " example copied";
+      setTimeout(() => (copy.textContent = "Copy"), 1500);
+    } catch {
+      const field = $("#copyText");
+      field.value = source;
+      $("#manualCopy").showModal();
+      field.select();
+    }
+  };
+  return copy;
+}
+
 function setupReference(examples, mermaid) {
   const table = $("#reference table"),
     lookup = $("#lookup"),
@@ -624,24 +645,7 @@ function setupReference(examples, mermaid) {
     code.textContent = syntax;
     tr.insertCell().append(code);
     tr.insertCell().textContent = usage;
-    const copy = document.createElement("button");
-    copy.textContent = "Copy";
-    copy.title = "Copy full example";
-    copy.setAttribute("aria-label", "Copy " + language + " " + name + " example");
-    copy.onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(source);
-        copy.textContent = "Copied";
-        $("#copyStatus").textContent = name + " example copied";
-        setTimeout(() => (copy.textContent = "Copy"), 1500);
-      } catch {
-        const field = $("#copyText");
-        field.value = source;
-        $("#manualCopy").showModal();
-        field.select();
-      }
-    };
-    tr.insertCell().append(copy);
+    tr.insertCell().append(exampleCopyButton(language, name, source));
     row.tr = tr;
     row.search = [group, name, syntax, usage, row.topic === "Sequence arrows" ? "sequenceDiagram" : ""]
       .join(" ")

@@ -20,7 +20,7 @@ const url = process.env.KERMODE_URL || "http://127.0.0.1:4317";
         p.waitForFunction(
           () => document.querySelector("#live").textContent === "Live",
         );
-      await p.goto(url);
+      await p.goto(url + "/editor");
       await ready();
       const initial = await p.inputValue("#source");
       await p.click("#newDoc");

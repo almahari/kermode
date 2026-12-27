@@ -62,6 +62,19 @@ const url = process.env.KERMODE_URL || "http://127.0.0.1:4317";
         await page.evaluate(() => window.copied),
         'kermode\ndiamond A "Ready?"',
       );
+      await page.click('a[href="#markdown"]');
+      await page.fill("#mdSearch", "task lists");
+      assert.equal(
+        await page.locator("#mdExamples section:visible").count(),
+        1,
+      );
+      await page.click(
+        '#mdExamples button[aria-label="Copy Markdown Task lists example"]',
+      );
+      assert.match(await page.evaluate(() => window.copied), /- \[x\] Write/);
+      await page.click("#mdClear");
+      assert((await page.locator("#mdExamples section:visible").count()) >= 18);
+      await page.click(".reference-link");
       await page.fill("#lookup", "impossible-search");
       assert(await page.isVisible("#noMatch"));
       await page.click("#clearLookup");

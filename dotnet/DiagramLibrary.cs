@@ -10,7 +10,7 @@ internal sealed class DiagramLibrary(string directory)
     private readonly object gate = new();
     private const int Limit = 1 << 20;
     private const string Conflict =
-        "This diagram changed on disk. Reopen it in Files or save a copy.";
+        "This file changed on disk. Reopen it in Files or save a copy.";
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
     internal record Command(string Action, string Path, string? Source, string? Version);
@@ -26,8 +26,8 @@ internal sealed class DiagramLibrary(string directory)
             @"^(NUL|CON|PRN|AUX|CONIN\$|CONOUT\$|(?:LPT|COM)[0-9¹²³])$"
         );
 
-    private static bool Diagram(string name) =>
-        Path.GetExtension(name).ToLowerInvariant() is ".kmd" or ".kermode" or ".mmd" or ".mermaid";
+    private static bool Document(string name) =>
+        Path.GetExtension(name).ToLowerInvariant() is ".kmd" or ".kermode" or ".mmd" or ".mermaid" or ".md" or ".markdown";
 
     private static void CheckDirectory(string path)
     {
@@ -42,7 +42,7 @@ internal sealed class DiagramLibrary(string directory)
     private static string Revision(string path, string text) =>
         Convert.ToHexString(SHA256.HashData(Utf8.GetBytes(path + "\0" + text)));
 
-    private static string Read(string path)
+    private static byte[] ReadBytes(string path, int limit)
     {
         if (
             (
@@ -50,14 +50,16 @@ internal sealed class DiagramLibrary(string directory)
                 & (FileAttributes.ReparsePoint | FileAttributes.Directory | FileAttributes.Device)
             ) != 0
         )
-            throw Error("Choose a regular diagram file");
+            throw Error("Choose a regular file");
         using var input = File.OpenRead(path);
-        if (input.Length > Limit)
-            throw Error("Diagram exceeds 1 MiB");
+        if (input.Length > limit)
+            throw Error($"File exceeds {limit / Limit} MiB");
         byte[] bytes = new byte[input.Length];
         input.ReadExactly(bytes);
-        return Utf8.GetString(bytes);
+        return bytes;
     }
+
+    private static string Read(string path) => Utf8.GetString(ReadBytes(path, Limit));
 
     private static string CheckVersion(string path, string expected)
     {
@@ -85,7 +87,7 @@ internal sealed class DiagramLibrary(string directory)
             throw Error("That name already exists. Choose another name.");
         var data = Utf8.GetBytes(source);
         if (data.Length > Limit)
-            throw Error("Diagram exceeds 1 MiB");
+            throw Error("File exceeds 1 MiB");
         var temp = Path.Combine(Path.GetDirectoryName(path)!, $".kermode-{Guid.NewGuid():N}.tmp");
         var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         try
@@ -137,7 +139,7 @@ internal sealed class DiagramLibrary(string directory)
                         Valid(f.Name)
                         && (f.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Device))
                             == 0
-                        && (f is DirectoryInfo || Diagram(f.Name))
+                        && (f is DirectoryInfo || Document(f.Name))
                     )
                     .Select(f => new { name = f.Name, folder = f is DirectoryInfo })
                     .ToArray();
@@ -152,10 +154,24 @@ internal sealed class DiagramLibrary(string directory)
                 Directory.CreateDirectory(path);
                 return new { };
             }
-            if (!Diagram(name))
-                throw Error("Use .kmd, .kermode, .mmd or .mermaid");
+            if (cmd.Action == "image")
+            {
+                string mime = Path.GetExtension(name).ToLowerInvariant() switch
+                {
+                    ".jpg" or ".jpeg" => "image/jpeg",
+                    ".png" => "image/png",
+                    ".webp" => "image/webp",
+                    ".gif" => "image/gif",
+                    ".svg" => "image/svg+xml",
+                    ".avif" => "image/avif",
+                    _ => throw Error("Unsupported image format"),
+                };
+                return new { mime, data = ReadBytes(path, 10 * Limit) };
+            }
+            if (!Document(name))
+                throw Error("Use .md, .markdown, .kmd, .kermode, .mmd or .mermaid");
             if (cmd.Action == "save")
-                return Save(path, cmd.Source ?? throw Error("Missing diagram source"), cmd.Version);
+                return Save(path, cmd.Source ?? throw Error("Missing source"), cmd.Version);
             if (cmd.Action != "open")
                 throw Error("Unknown file action");
             string text = Read(path);

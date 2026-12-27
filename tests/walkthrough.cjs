@@ -9,7 +9,7 @@ const fs = require("node:fs");
       const errors = [];
       page.on("pageerror", (err) => errors.push(err.message));
       page.setDefaultTimeout(7500);
-      await page.goto(process.env.KERMODE_URL || "http://127.0.0.1:4317");
+      await page.goto((process.env.KERMODE_URL || "http://127.0.0.1:4317") + "/editor");
       await page.waitForSelector("#drawing");
       assert(!(await page.isVisible("#toggleAnimation")));
       await page.click("#walk");

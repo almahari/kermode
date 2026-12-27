@@ -14,7 +14,7 @@ const url = process.env.KERMODE_URL || "http://127.0.0.1:4317";
         errors.push(err.message);
       });
       p.setDefaultTimeout(6000);
-      await p.goto(url);
+      await p.goto(url + "/editor");
       const example = (
         await (await p.request.get(url + "/examples/kermode")).json()
       )["Order replay"];

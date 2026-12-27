@@ -80,6 +80,13 @@ const os = require("node:os");
       fs.readFileSync(path.join(root, "ignored.txt"), "utf8"),
       "keep",
     );
+    fs.copyFileSync(
+      path.join(__dirname, "../assets/kermode-bear.png"),
+      path.join(root, "Bear.png"),
+    );
+    assert(!(await send("image", "ignored.txt")).ok);
+    assert(!(await send("image", "../Bear.png")).ok);
+    assert(!(await send("save", "Bear.png", { source: "" })).ok);
     const newPath = "Services/Accounts/Race.kermode";
     assert((await send("save", newPath, { source: original })).ok);
     const { version } = await (await send("open", newPath)).json();
@@ -121,6 +128,9 @@ const os = require("node:os");
           );
         };
         await p.goto(url);
+        await p.waitForSelector("#fileBrowser:visible");
+        assert(!(await p.isVisible("#editorPage")));
+        await click("#backToEditor");
         await p.waitForFunction(
           () => document.querySelector("#live").textContent === "Live",
         );
@@ -136,7 +146,7 @@ const os = require("node:os");
         assert.equal(await p.isVisible("#editorPage"), false);
         assert.equal(await p.isVisible("#right"), false);
         await click("#backToEditor");
-        assert.equal(p.url(), url + "/");
+        assert.equal(p.url(), url + "/editor");
         assert.equal(await text(), modified);
         await click("#undo");
         assert.equal(await text(), draft);
@@ -154,7 +164,7 @@ const os = require("node:os");
         await p.fill("#fileFilter", "LOGIN");
         await click('.diagramFile:has-text("Login")');
         await p.waitForSelector("#source:visible");
-        assert.equal(p.url(), url + "/");
+        assert.equal(p.url(), url + "/editor");
         assert.equal(await text(), original);
         await p.fill("#source", original + "\nB -> C");
         await p.waitForSelector("#docTabs .unsaved");
@@ -303,10 +313,262 @@ const os = require("node:os");
           () => !document.querySelector("#saveFile").disabled,
         );
         assert.match(await text(), /New$/);
+        await click("#files");
+        await click("#breadcrumbs button:first-child");
+        await click('.directory:has-text("Services")');
+        await click("#newDiagram");
+        await p.fill("#fileName", engine.name() + "-api");
+        await click("#fileSubmit");
+        await p.waitForSelector("#source:visible");
+        assert.match(await text(), /^kermode/);
+        const api = engine.name() + "-api.kmd";
+        assert.equal(
+          fs.readFileSync(path.join(root, "Services", api), "utf8"),
+          await text(),
+        );
+        await click("#files");
+        await click("#newMarkdown");
+        const name = "Guide & " + engine.name();
+        await p.fill("#fileName", name);
+        await click("#fileSubmit");
+        await p.waitForSelector("#editor:visible");
+        const format = async (value, command, option) => {
+          await p.fill("#source", value);
+          await p.locator("#source").selectText();
+          if (option) await p.selectOption("#" + command, option);
+          else await click("#" + command);
+        };
+        await format("Design\nReview", "tasks");
+        assert.equal(await text(), "- [ ] Design\n- [ ] Review");
+        await p.waitForSelector("#content li input[type=checkbox]");
+        await format("Team\tState\nAPI\tReady", "table");
+        await p.waitForSelector("#content td");
+        assert.equal(
+          await p.locator("#content td").last().textContent(),
+          "Ready",
+        );
+        await format("Back up first", "alertType", "Warning");
+        await p.waitForSelector("#content .markdown-alert-warning");
+        assert.equal(await text(), "> [!WARNING]\n> Back up first");
+        await format("Overview", "heading", "2");
+        assert.equal(await text(), "## Overview");
+        await format("one\ntwo", "numbered");
+        assert.equal(await text(), "1. one\n2. two");
+        await format("Extra information", "more", "details");
+        await p.waitForSelector("#content details summary");
+        await format("", "more", "walkthrough");
+        const animation = await text();
+        const player = p.locator("#content .markdown-walkthrough").first();
+        await player.locator(".play").click();
+        await p.waitForFunction(() => {
+          const root = document.querySelector(
+            ".markdown-walkthrough",
+          )?.shadowRoot;
+          return Number(root?.querySelector("input[type=range]").value) > 0;
+        });
+        await player.locator('button[title="Next step"]').click();
+        assert.equal(
+          await player.locator(".walk-copy strong").textContent(),
+          "Read data",
+        );
+        await p.fill("#source", "Intro\n\n" + animation + "\n\n" + animation);
+        await p.waitForSelector(
+          "#content .markdown-walkthrough:nth-of-type(2) .play",
+        );
+        assert.equal(
+          await player.locator(".walk-copy strong").textContent(),
+          "Read data",
+        );
+        assert.equal(
+          await p.locator("#content .walk-copy strong").last().textContent(),
+          "Send request",
+        );
+        await format("", "table");
+        assert.match(await text(), /Column 1/);
+        assert.equal(
+          await p.getAttribute("header .help-link", "href"),
+          "/help#markdown",
+        );
+        for (const control of [
+          "header #files",
+          "#reader #preview",
+          "#reader #copyLink",
+        ]) {
+          assert(await p.isVisible(control), control);
+        }
+        await p.route("https://example.org/logo.png", (route) =>
+          route.fulfill({
+            path: path.join(root, "Bear.png"),
+            contentType: "image/png",
+          }),
+        );
+        const md = [
+          "# Setup",
+          "",
+          "[Edit API](" + api + ")",
+          "",
+          "```math",
+          "a^2",
+          "```",
+          "",
+          "- [x] done",
+          "",
+          "|A|B|",
+          "|-|-|",
+          "|1|2|",
+          "",
+          "~~old~~ https://example.org [^1]",
+          "",
+          "[^1]: Note",
+          "",
+          "> [!TIP]",
+          "> Read this",
+          "",
+          "![Mascot](../Bear.png)",
+          "![Remote](https://example.org/logo.png)",
+          "![API](" + api + ")",
+          "",
+          "```kermode",
+          "kermode",
+          "A -> B",
+          "```",
+          "",
+          "```mermaid",
+          "flowchart LR",
+          "A --> B",
+          "```",
+          "",
+          animation,
+          "",
+          "<script>alert(1)</script>",
+          "",
+          '<b style="color:red" onclick="alert(1)">safe</b>',
+        ].join("\n");
+        await p.fill("#source", md);
+        await p.waitForSelector("#content #setup");
+        assert.equal(
+          await p.locator("#content script, #content [onclick]").count(),
+          0,
+        );
+        // Check the sanitized document separately from the player's styled SVG in its shadow tree.
+        assert.equal(
+          await p
+            .locator("#content")
+            .evaluate((el) => el.querySelectorAll("[style]").length),
+          0,
+        );
+        for (const selector of [
+          "#setup",
+          "math",
+          "input:checked",
+          "del",
+          "a[href^=https]",
+          ".footnotes",
+          ".markdown-alert-tip",
+        ]) {
+          assert(await p.locator("#content " + selector).count(), selector);
+        }
+        await p.waitForFunction(() => {
+          const images = [...document.querySelectorAll("#content img")];
+          return (
+            images.length === 5 && images.every((img) => img.naturalWidth > 0)
+          );
+        });
+        await p.keyboard.press("Control+s");
+        await p.waitForFunction(
+          () =>
+            document.querySelector("#state").textContent === "Saved on server",
+        );
+        const doc = path.join(root, "Services", name + ".md");
+        assert.equal(fs.readFileSync(doc, "utf8"), md);
+        const preview = await p.locator("#preview").getAttribute("href");
+        await p.fill("#source", "Unsaved first tab");
+        await click("#newDoc");
+        await p.fill("#fileName", "Notes-" + engine.name());
+        await click("#create");
+        await p.waitForSelector("#docTabs > div:nth-child(2).selected");
+        assert.equal(await text(), "");
+        await p.fill("#source", "# Notes");
+        await click("#docTabs > div:first-child button:first-child");
+        assert.equal(await text(), "Unsaved first tab");
+        assert.equal(await p.getAttribute("#preview", "href"), preview);
+        await p.reload();
+        await p.waitForSelector("#docTabs .selected.unsaved");
+        assert.equal(await text(), "Unsaved first tab");
+        await click("#docTabs > div:nth-child(2) button:first-child");
+        assert.equal(await text(), "# Notes");
+        await click("#save");
+        await p.waitForSelector("#docTabs .selected:not(.unsaved)");
+        assert.equal(
+          fs.readFileSync(
+            path.join(root, "Services", "Notes-" + engine.name() + ".md"),
+            "utf8",
+          ),
+          "# Notes",
+        );
+        await click("#docTabs .selected button:last-child");
+        assert.equal(await text(), "Unsaved first tab");
+        p.once("dialog", (d) => d.dismiss());
+        await click("#docTabs .selected button:last-child");
+        assert.equal(await text(), "Unsaved first tab");
+        await click("#files");
+        await p.waitForSelector(".markdownFile");
+        await click('.documentRow:has-text("' + name + '") a');
+        assert.equal(p.url(), url + preview);
+        await p.reload();
+        await p.waitForSelector("#content table");
+        assert(!(await p.isVisible("#source")));
+        assert(!(await p.isVisible("#docBar")));
+        await player.locator(".walk-all").click();
+        await player.locator(".walk-overview[open]").waitFor();
+        await player.locator(".walk-close").click();
+        await player.locator('button[title="Next step"]').click();
+        assert.equal(
+          await player.locator(".walk-copy strong").textContent(),
+          "Read data",
+        );
+        assert(!(await p.isVisible("#mdTools")));
+        await p.evaluate(() =>
+          Object.defineProperty(navigator, "clipboard", {
+            value: {
+              writeText: async (text) => {
+                window.copied = text;
+              },
+            },
+          }),
+        );
+        await click("#copyLink");
+        assert.equal(await p.evaluate(() => window.copied), url + preview);
+        await click('#content a:has-text("Edit API")');
+        await p.waitForFunction(
+          (name) =>
+            document.querySelector("#fileLocation")?.textContent === name,
+          "Services/" + api,
+        );
+        await p.goBack();
+        await click("#edit");
+        await p.waitForSelector("#source:visible");
+        assert.equal(await text(), "Unsaved first tab");
+        assert.equal(await p.locator("#docTabs > div").count(), 1);
+        p.once("dialog", (d) => d.accept());
+        await click("#reload");
+        await p.waitForSelector("#docTabs .selected:not(.unsaved)");
+        assert.equal(await text(), md);
+        fs.writeFileSync(doc, "External");
+        await p.fill("#source", "Draft");
+        await click("#save");
+        await p.waitForSelector("#error:visible");
+        assert.equal(await text(), "Draft");
+        assert.equal(fs.readFileSync(doc, "utf8"), "External");
+        p.once("dialog", (d) => d.accept());
+        await click("#reload");
+        await p.waitForFunction(
+          () => document.querySelector("#source").value === "External",
+        );
         assert.deepEqual(errors, []);
         console.log(
           engine.name(),
-          "nested browsing, drafts, saving, conflicts, folders and Save as passed",
+          "file browsing, drafts, conflicts, Save as and Markdown previews passed",
         );
       } finally {
         await browser.close();

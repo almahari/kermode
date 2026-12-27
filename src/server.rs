@@ -30,11 +30,19 @@ fn serve(server: &Server, host: &str, library: &Library) {
             Ok((mime, bytes)) => (200, mime, bytes),
             Err(e) => (400, "text/plain; charset=utf-8", e.into_bytes()),
         };
+        let images = if matches!(
+            request.url().split('?').next(),
+            Some("/markdown" | "/preview")
+        ) {
+            "https: http:"
+        } else {
+            ""
+        };
         let response=Response::from_data(bytes).with_status_code(status)
             .with_header(Header::from_bytes("Content-Type",mime).unwrap())
             .with_header("X-Content-Type-Options: nosniff".parse::<Header>().unwrap())
             .with_header("Cache-Control: no-store".parse::<Header>().unwrap())
-            .with_header("Content-Security-Policy: default-src 'self'; img-src 'self' blob: data:; media-src data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'".parse::<Header>().unwrap());
+            .with_header(format!("Content-Security-Policy: default-src 'self'; img-src {images} 'self' blob: data:; media-src data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'").parse::<Header>().unwrap());
         let _ = request.respond(response);
     }
 }
@@ -53,7 +61,8 @@ fn handle(
     if header("Host") != Some(host) {
         return Err("Use the local Kermode URL".into());
     }
-    match (req.method(), req.url()) {
+    let route = req.url().split('?').next().unwrap();
+    match (req.method(), route) {
         (&Method::Get, "/help") => Ok((
             "text/html; charset=utf-8",
             include_bytes!("../ui/help.html").to_vec(),
@@ -117,7 +126,25 @@ fn handle(
             "text/javascript; charset=utf-8",
             include_bytes!("../ui/importers.js").to_vec(),
         )),
-        (&Method::Get, "/" | "/files") => Ok((
+        (&Method::Get, "/markdown" | "/preview") => Ok((
+            "text/html; charset=utf-8",
+            include_bytes!("../ui/markdown.html").to_vec(),
+        )),
+        (&Method::Get, "/markdown.js") => Ok((
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/markdown.js").to_vec(),
+        )),
+        (&Method::Get, "/gfm.min.js") => Ok((
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/gfm.min.js").to_vec(),
+        )),
+        (&Method::Get, "/gfm.min.css") => {
+            Ok(("text/css", include_bytes!("../ui/gfm.min.css").to_vec()))
+        }
+        (&Method::Get, "/markdown.css") => {
+            Ok(("text/css", include_bytes!("../ui/markdown.css").to_vec()))
+        }
+        (&Method::Get, "/" | "/files" | "/editor") => Ok((
             "text/html; charset=utf-8",
             include_bytes!("../ui/index.html").to_vec(),
         )),
@@ -133,7 +160,7 @@ fn handle(
         (&Method::Post, "/render" | "/files")
             if header("Content-Type") == Some("application/json") =>
         {
-            let files = req.url() == "/files";
+            let files = route == "/files";
             if files && header("Origin").is_some_and(|s| s != format!("http://{host}")) {
                 return Err("Use the local Kermode editor".into());
             }

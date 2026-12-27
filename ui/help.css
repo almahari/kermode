@@ -471,7 +471,7 @@ footer {
   }
 }
 
-.reference-link {
+:is(.reference-link, .markdown-link) {
   display: flex;
   align-items: center;
   gap: 11px;
@@ -483,10 +483,10 @@ footer {
   font-size: 14px;
   font-weight: 650;
 }
-.reference-link:hover {
+:is(.reference-link, .markdown-link):hover {
   background: #f6f3ff;
 }
-.reference-link[aria-current="true"] {
+:is(.reference-link, .markdown-link)[aria-current="true"] {
   background: var(--accent);
   border-color: var(--accent);
   color: white;
@@ -658,7 +658,7 @@ footer {
   border-radius: 12px;
 }
 @media (max-width: 980px) {
-  .reference-link {
+  :is(.reference-link, .markdown-link) {
     margin-bottom: 10px;
     width: max-content;
   }
@@ -725,4 +725,53 @@ footer {
   .filters select {
     flex: 1;
   }
+}
+aside .reference-link {
+  margin-bottom: 8px;
+}
+@media (max-width: 980px) {
+  aside :is(.reference-link, .markdown-link) {
+    display: inline-flex;
+    gap: 6px;
+    padding: 10px;
+  }
+}
+#markdown p a {
+  color: var(--accent);
+  font-weight: 600;
+}
+#mdExamples {
+  display: grid;
+  gap: 14px;
+}
+#mdExamples section {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+#mdExamples h3 {
+  margin: 4px 0 10px;
+}
+#mdExamples p {
+  font-size: 14px;
+}
+#mdExamples button {
+  float: right;
+  font-size: 13px;
+  border-radius: 6px;
+  background: #f1edff;
+  padding: 6px 12px;
+}
+#mdExamples pre {
+  margin: 12px 0 0;
+  padding: 14px;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    13px/1.6 ui-monospace,
+    Menlo,
+    monospace;
+  background: #f7f7fb;
 }

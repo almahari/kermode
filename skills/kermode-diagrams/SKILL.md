@@ -1,9 +1,65 @@
 ---
 name: kermode-diagrams
-description: Create, revise, validate and export Kermode and Mermaid diagrams with the headless Kermode CLI. Use for diagram-as-code, Kermode .kmd and Mermaid .mmd files, Kermode themes, animated flow walkthroughs, parallel branches, interactive HTML, SVG, PDF, GIF, MP4, PNG or JPEG diagram requests without opening the editor.
+description: Create, edit and validate Kermode project documentation and diagrams. Use for Kermode Markdown files, GitHub-flavored docs with embedded Kermode or Mermaid diagrams, animated walkthroughs, preview links, .kmd and .mmd sources, themes, and headless CLI exports to HTML, SVG, PDF, GIF, MP4, PNG or JPEG.
 ---
 
-Use `kermode render` explicitly. Running bare `kermode` or `kermode serve` opens an editor. For this .NET 8 checkout, run `dotnet build /path/to/kermode/Kermode.csproj -c Release` once and substitute `dotnet /path/to/kermode/bin/Release/net8.0/kermode.dll` for `kermode`. The project includes its dependencies for offline builds. Prefer this command when another Kermode version is on PATH. For a published folder, use the included executable directly.
+For a documentation request, work in the Markdown file and follow **Project documentation** below. For standalone diagrams and exports, use `kermode render` explicitly. Bare `kermode` opens Project files. For a .NET 8 checkout, run `dotnet build /path/to/kermode/Kermode.csproj -c Release` and substitute `dotnet /path/to/kermode/bin/Release/net8.0/kermode.dll` for `kermode`. Rebuild after changing embedded UI files. Prefer the project build when another Kermode version is on PATH. For a published folder, use the included executable directly.
+
+## Project documentation
+
+Keep UTF-8 `.md` or `.markdown` files alongside the project's diagrams. Respect the existing folder structure and preserve unrelated prose. Kermode's project root defaults to `diagrams` under the launch directory, or the folder supplied with `--diagrams-dir`. Use the root printed by the running server. Hidden entries, symlinks and junctions are excluded. The editor request limit is 1 MiB.
+
+Choose the embedding style according to what the reader needs.
+
+- **Interactive walkthrough** — Put the complete flow and walkthrough in a fenced `kermode` block. Include the initial `kermode` line so the same source works with the CLI. A fenced `mermaid` flowchart also supports walkthroughs with the `%% ` prefix on every walkthrough line. Use four outer backticks when steps contain triple-backtick code, log or scene blocks. Each animated block has its own Play, step, speed and scenario controls in both live and saved previews. Blocks without walkthroughs stay static.
+- **Reusable source** — Embed an existing file as a static diagram with `![Login flow](../flows/login.kmd)` and link to its editor with `[Edit login](../flows/login.kmd)`. This works for `.kmd`, `.kermode`, `.mmd` and `.mermaid`. If the reader needs playback, use the fenced source. For readers outside Kermode, export an SVG or PNG for ordinary Markdown and offer an interactive HTML export when needed.
+- **Images and navigation** — Resolve paths from the document's folder. A leading slash starts at the project root. Link related docs with `[Setup](setup.md#requirements)`. Use descriptive alt text, for example `![Settings panel](images/settings.png)`. Local PNG, JPEG, GIF, SVG, WebP and AVIF images support up to 10 MiB each. Prefer local assets for offline use. Remote HTTP(S) images load from their hosts.
+
+Use GitHub-flavored Markdown where it helps the reader. Tables compare values, task lists track work, and alerts support NOTE, TIP, IMPORTANT, WARNING and CAUTION. Prefix each alert line with `>`. Other supported features include strikethrough, autolinks, heading anchors, highlighted code, footnotes, math, emoji shortcodes and collapsible `<details>` sections. HTML is sanitized.
+
+Example Markdown document with a playable flow and a nested snippet
+
+`````markdown
+# Order lookup
+
+| Component | Responsibility |
+| --- | --- |
+| API | Accept the request |
+| Store | Look up the order |
+
+> [!TIP]
+> Press Play to follow the request, then use All steps to revisit the query.
+
+````kermode
+kermode
+layout right
+Client -> API -> Store
+
+walkthrough "Order lookup" {
+  step "Receive the request" {
+    flow Client -> API duration 2s
+  }
+  step "Find the order" {
+    ```sql
+    SELECT status FROM orders WHERE id = $1;
+    ```
+    flow API -> Store duration 2s
+  }
+}
+````
+
+- [x] Document the request
+- [ ] Describe the missing-order response
+`````
+
+### Editing and verification
+
+1. In Project files, open a document or choose **New Markdown**. Tabs retain local drafts. **+** creates another file in the same folder. Select multiple lines for **Tasks** or tab-separated text for **Table**. **More → Animated diagram** inserts a starter walkthrough. **Help → Markdown** (`/help#markdown`) provides searchable, copyable examples. Use **Save** or Ctrl/⌘+S to write the active document. A purple dot indicates unsaved changes. Preserve drafts when resolving a disk conflict.
+2. To validate a diagram, pass only its inner source to `kermode render - -o check.svg`, retaining any nested snippet fences. For walkthroughs, also check playback in the document. Verify that diagrams, images and links resolve and the steps animate in order.
+3. Reuse the running project server. If needed for preview, start `kermode serve --no-open --port 0 --diagrams-dir "/path/to/project"` and use the actual printed origin. Check for **New Markdown** if the installed build may predate documentation support.
+4. The editor uses `/markdown?file=Docs%2FOrder%20lookup.md`. **Copy preview link** gives the saved version at `/preview?file=Docs%2FOrder%20lookup.md`. Encode the root-relative path once as a query value and append any heading fragment after it. A local preview link requires that server and project folder. Return the document path and, when running, its verified preview URL.
+
+## Standalone diagrams
 
 1. Preserve the language of existing sources. A first meaningful line starting with the word `kermode` selects Kermode. Other input uses Mermaid. For new diagrams honor the user's choice. Use Kermode for simple flows, reusable styled shapes, grids, sequences, pies, bar charts, line charts or timelines. Use Mermaid for other diagram families and when the target requires Mermaid.
 2. Run `kermode example --syntax kermode` or `kermode example` (Mermaid) to list templates. Fetch tested syntax with `kermode example --syntax kermode Grid` or `kermode example "Entity relationship"`. Save UTF-8 .kmd or .mmd without Markdown fences. Choose a palette with `kermode themes`. Bloom is the default. Use `--theme default` for Mermaid's standard layout and colors.

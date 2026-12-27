@@ -1,0 +1,18 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "dompurify": "^3.5.2",
+    "esbuild": "^0.28.2",
+    "gemoji": "^8.1.0",
+    "github-markdown-css": "^5.9.0",
+    "github-slugger": "^2.0.0",
+    "highlight.js": "^11.13.0",
+    "katex": "^0.16.47",
+    "micromark": "^4.0.3",
+    "micromark-extension-gfm": "^3.0.0",
+    "micromark-extension-math": "^3.1.0"
+  }
+}

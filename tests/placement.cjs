@@ -39,7 +39,7 @@ const url = process.env.KERMODE_URL || "http://127.0.0.1:4317";
       await ready();
     };
     try {
-      await p.goto(url);
+      await p.goto(url + "/editor");
       await ready();
       for (const base of [
         "kermode\nlayout right\nA -> B -> C\nstyle B fill #123456",

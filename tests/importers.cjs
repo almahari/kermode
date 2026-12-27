@@ -7,7 +7,7 @@ const { chromium } = require("playwright"),
     p.setDefaultTimeout(6000);
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
-    await p.goto(process.env.KERMODE_URL || "http://127.0.0.1:4317");
+    await p.goto((process.env.KERMODE_URL || "http://127.0.0.1:4317") + "/editor");
     await p.waitForSelector("#drawing");
     const old = await p.inputValue("#source");
     await p.click("#import");

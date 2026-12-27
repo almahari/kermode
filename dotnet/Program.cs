@@ -207,8 +207,9 @@ internal static class Program
                 }
                 ctx.Response.Headers.CacheControl = "no-store";
                 ctx.Response.Headers.XContentTypeOptions = "nosniff";
+                var images = ctx.Request.Path.Value is "/markdown" or "/preview" ? "https: http:" : "";
                 ctx.Response.Headers.ContentSecurityPolicy =
-                    "default-src 'self'; img-src 'self' blob: data:; media-src data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'";
+                    $"default-src 'self'; img-src {images} 'self' blob: data:; media-src data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'";
                 try
                 {
                     await next();
@@ -226,6 +227,9 @@ internal static class Program
         void Asset(string route, string name, string mime) =>
             app.MapGet(route, () => Results.Stream(Assets.Open(name), mime));
         Asset("/", "index.html", "text/html; charset=utf-8");
+        Asset("/editor", "index.html", "text/html; charset=utf-8");
+        Asset("/markdown", "markdown.html", "text/html; charset=utf-8");
+        Asset("/preview", "markdown.html", "text/html; charset=utf-8");
         Asset("/files", "index.html", "text/html; charset=utf-8");
         Asset("/help", "help.html", "text/html; charset=utf-8");
         Asset("/examples", "examples.json", "application/json");
@@ -244,6 +248,8 @@ internal static class Program
                 "arrows",
                 "studio",
                 "files",
+                "markdown",
+                "gfm.min",
                 "placement",
                 "importers",
                 "js-yaml.min",
@@ -251,7 +257,7 @@ internal static class Program
         )
         {
             Asset($"/{name}.js", name + ".js", "text/javascript; charset=utf-8");
-            if (name is "app" or "help" or "player" or "studio" or "files")
+            if (name is "app" or "help" or "player" or "studio" or "files" or "markdown" or "gfm.min")
                 Asset($"/{name}.css", name + ".css", "text/css");
         }
         app.MapPost(

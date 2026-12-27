@@ -1,6 +1,6 @@
 # Kermode for .NET 8 and Rust
 
-Write Kermode or Mermaid in a two-pane editor, or turn a diagram into an image or animated walkthrough from the terminal. The editor, examples, mascot, themes, and playback controls are embedded. Both the editor and command line render locally.
+Keep Markdown documentation alongside your diagrams. Write Kermode or Mermaid in a two-pane editor, or turn a diagram into an image or animated walkthrough from the terminal. The editor, examples, mascot, themes, and playback controls are embedded. Both the editor and command line render locally.
 
 ## Start from source
 
@@ -22,13 +22,13 @@ A normal build works offline with a complete SDK 8 installation. The project use
 
 For a self-contained release, the [build workflow](.github/workflows/check.yml) fetches Microsoft runtime packs from NuGet on the build machine. A company build can supply a local mirror of those packs instead. Normal SDK builds do not need those downloads.
 
-Choose **Templates** to try a diagram, or **Open** to read a plain UTF-8 Kermode or Mermaid file. Type in **Code**, select a preset from the preview toolbar, and use **Style** to edit flowchart nodes. Drag the divider to resize the panes. Drag the canvas to pan, scroll to zoom and click the fit icon to recenter. If an edit fails, the last valid diagram remains visible with an error.
+Kermode opens **Project files**. Choose **New diagram** to create a file in the current folder, or **Diagram editor** to open your browser drafts. In the editor, choose **Templates** to try a diagram, or **Open** to read a plain UTF-8 Kermode or Mermaid file. Type in **Code**, select a preset from the preview toolbar, and use **Style** to edit flowchart nodes. Drag the divider to resize the panes. Drag the canvas to pan, scroll to zoom and click the fit icon to recenter. If an edit fails, the last valid diagram remains visible with an error.
 
 The browser keeps local tabs per server address. Opening a local file or template replaces an ordinary draft and can be undone during the session. When the current tab is linked to a server file or local import, a new tab opens instead. Use **Export → Kermode** or **Export → Mermaid** to keep the editable source. Reuse the same theme when reopening or rendering from the terminal. The editor accepts requests up to 1 MiB. SVG preserves vector detail. PNG and JPG export at 2× with a solid background.
 
-### Browse and save diagrams on the server
+### Browse and save project files
 
-Choose **Files** in the top menu or visit [the Files page](http://127.0.0.1:4317/files) on the default server. **Back to editor** returns to your draft. Browser Back and Forward navigate folder visits. The Rust and .NET servers both use `diagrams` under the directory where you launched Kermode. The terminal prints the full path at startup. The server creates the folder on first use. To use an existing folder, start the server with `--diagrams-dir`.
+Choose **Files** in the top menu or visit [the Files page](http://127.0.0.1:4317/files) on the default server. **Diagram editor** returns to your draft. Browser Back and Forward navigate folder visits. The Rust and .NET servers both use `diagrams` under the directory where you launched Kermode. The terminal prints the full path at startup. The server creates the folder on first use. To use an existing folder, start the server with `--diagrams-dir`.
 
 ```powershell
 kermode.exe serve --diagrams-dir "D:\Team diagrams"
@@ -44,7 +44,48 @@ kermode serve --diagrams-dir "$HOME/Documents/Diagrams"
 - Open the arrow beside **Save** in Code. **Revert to saved** restores the source Kermode last opened, reloaded or saved, even when the file has since changed on disk. **Reload from disk** reads the latest contents and updates the version used by the next save. Both ask before replacing unsaved edits. Use **Undo** to recover the previous draft.
 - For files imported through **Open**, reselect the original file when reloading. The browser only has a copy. Use **Save as** to create a server file and reload it directly next time.
 - If the disk copy changed since opening, Kermode keeps your draft and refuses to overwrite it. Save a copy or use **Reload from disk** to load the latest version.
-- The browser works with UTF-8 `.kmd`, `.kermode`, `.mmd` and `.mermaid` sources in the configured folder. Choose a trusted, writable directory. Dot-prefixed entries, symbolic links and junctions are excluded. **Open** still imports a file from your computer and **Export** still downloads files to the browser.
+- The browser works with UTF-8 `.md`, `.markdown`, `.kmd`, `.kermode`, `.mmd` and `.mermaid` sources in the configured folder. Choose a trusted, writable directory. Dot-prefixed entries, symbolic links and junctions are excluded. **Open** still imports a file from your computer and **Export** still downloads files to the browser.
+
+### Markdown documentation
+
+Choose **New Markdown** in the current folder, or select a `.md` or `.markdown` file. Edit the source next to a live preview. Use **Save** or Ctrl+S (⌘S on macOS) to write changes. Use **+** to create another Markdown file in this folder, or **Files** to open an existing document in another tab. A purple dot marks unsaved edits. Tabs and drafts are stored in this browser per server address. Closing a tab discards its draft after confirmation and leaves the saved file on disk. **Reload from disk** replaces it with the latest saved copy after confirmation.
+
+Choose **Preview** beside a file or **Copy preview link** in the editor. For example, [preview Docs/Guide.md](http://127.0.0.1:4317/preview?file=Docs%2FGuide.md) opens the saved document without the source pane. Append `#setup` to jump to a heading named Setup. These links require the local server running on the same port with the same project folder.
+
+Open **Help → Markdown** to search supported features and copy examples. Select multiple lines and choose **Tasks** to turn each into a checkbox, or select tab-separated text and choose **Table**. Use **Alerts** for notes, tips, important messages, warnings and cautions. The **More** menu includes code blocks, Mermaid, saved diagrams, horizontal rules, footnotes, collapsible sections and math.
+
+The embedded renderer supports GitHub-flavored Markdown, including tables, task lists, strikethrough, autolinks and fenced code. It also handles footnotes, alerts, emoji shortcodes, math and common syntax highlighting. HTML is sanitized. GitHub account and repository features such as issue lookups are unavailable locally.
+
+````markdown
+# Setup
+
+- [x] Document the API
+- [ ] Review the [deployment guide](deploy.md)
+
+![Screenshot](images/setup.png)
+![Saved diagram](../flows/login.kmd)
+
+```kermode
+kermode
+layout right
+Client -> API -> Database
+
+walkthrough "Request" {
+  step "Send request" {
+    flow Client -> API duration 2s
+  }
+  step "Read data" {
+    flow API -> Database duration 2s
+  }
+}
+```
+````
+
+Choose **More → Animated diagram** or add a walkthrough to a flow inside a `kermode` fence. Press **Play** in the editor or the saved preview. Each block has independent playback controls. Use four backticks for the outer fence if a step contains triple-backtick snippets. Mermaid flowcharts support the same walkthroughs with `%% ` before each walkthrough line.
+
+Fenced diagrams without walkthroughs stay static. Image syntax renders existing diagram files as static diagrams. A normal link such as `[Edit login](../flows/login.kmd)` opens the diagram editor. Paths resolve from the Markdown file, with a leading slash for the project root. Local PNG, JPEG, GIF, SVG, WebP and AVIF images can be up to 10 MiB each. Remote HTTP(S) images load directly from their hosts.
+
+The Markdown dependencies are embedded in `ui/gfm.min.js` and `ui/gfm.min.css`. Only when updating them, run `npm ci && npm run build` in `tools/markdown` and rebuild Kermode.
 
 ### Rust build
 
@@ -452,4 +493,4 @@ The file browser test starts its own server in a temporary directory. Run `node 
 
 ## AI skill
 
-Copy [skills/kermode-diagrams](skills/kermode-diagrams/SKILL.md) into your agent's skills directory, such as `~/.agents/skills/kermode-diagrams`. With the CLI installed, ask the agent to use `$kermode-diagrams` to create a diagram and export it. The skill uses the example catalog, saves editable Kermode or Mermaid, and renders directly from the shell.
+Copy [skills/kermode-diagrams](skills/kermode-diagrams/SKILL.md) into your agent's skills directory, such as `~/.agents/skills/kermode-diagrams`. With the CLI installed, ask the agent to use `$kermode-diagrams` to create a diagram and export it. The skill also covers Markdown documentation, static diagram embeds, interactive walkthroughs and local preview links. For example, ask “Use $kermode-diagrams to document the order lookup in Docs/Orders.md with a playable Kermode flow and verify the saved preview.”

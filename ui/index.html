@@ -19,7 +19,7 @@
     <script src="/arrows.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
-  <body>
+  <body class="browsing">
     <header>
       <div class="brand">
         <svg viewBox="0 0 36 36" width="35" height="35" aria-hidden="true">
@@ -43,12 +43,12 @@
       <a
         id="files"
         href="/files"
-        title="Browse server diagrams"
+        title="Browse project files"
         aria-label="Files"
         ><i data-icon="folder"></i><span>Files</span></a
       >
-      <a id="backToEditor" href="/" hidden
-        ><i data-icon="back"></i>Back to editor</a
+      <a id="backToEditor" href="/editor" hidden
+        ><i data-icon="back"></i>Diagram editor</a
       >
       <div id="editorActions">
         <button
@@ -101,7 +101,11 @@
     <section id="fileBrowser" role="main" hidden aria-labelledby="filesHeading">
       <div class="filePage">
         <div class="fileHeading">
-          <h1 id="filesHeading" tabindex="-1">Diagram files</h1>
+          <h1 id="filesHeading" tabindex="-1">Project files</h1>
+          <button id="newDiagram" class="primary">
+            <i data-icon="plus"></i>New diagram
+          </button>
+          <button id="newMarkdown"><i data-icon="page"></i>New Markdown</button>
           <button id="newFolder" title="New folder">
             <i data-icon="folderPlus"></i>New folder
           </button>
@@ -117,7 +121,7 @@
         </div>
         <div class="fileList">
           <div class="fileTools">
-            <nav id="breadcrumbs" aria-label="Diagram folder"></nav>
+            <nav id="breadcrumbs" aria-label="Project folder"></nav>
             <div class="fileFilter">
               <i data-icon="find"></i>
               <input
@@ -152,7 +156,7 @@
         </div>
       </div>
     </section>
-    <main id="editorPage">
+    <main id="editorPage" hidden>
       <section id="left">
         <div class="bar">
           <button class="tab active" id="code">

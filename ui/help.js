@@ -215,13 +215,155 @@ function update() {
     : "Mermaid";
   timer = setTimeout(() => render(v), 130);
 }
+function setupMarkdownGuide() {
+  const features = [
+    [
+      "Headings",
+      "Use one to six # marks for heading levels. Choose Paragraph to remove a heading.",
+      "# Project guide\n\n## Getting started",
+    ],
+    [
+      "Text formatting",
+      "Select text and choose bold, italic, strikethrough or inline code. Use Ctrl or ⌘ with B or I.",
+      "**Bold** and *italic* with ~~removed text~~ and `inline code`.",
+    ],
+    [
+      "Lists",
+      "Select several lines and choose a bulleted or numbered list. Indent a child item with spaces.",
+      "1. Install\n2. Configure\n   - Set the port\n   - Choose a folder",
+    ],
+    [
+      "Task lists",
+      "Use Tasks on one or more lines. Type x inside the brackets to mark a task complete.",
+      "- [x] Write the guide\n- [ ] Review diagrams",
+    ],
+    [
+      "Tables",
+      "Choose Table for a starter grid, or select tab-separated text to convert it. Colons control column alignment.",
+      "| Service | Status | Requests |\n| :--- | :---: | ---: |\n| API | Ready | 42 |\n| Web | Ready | 18 |",
+    ],
+    [
+      "Blockquotes",
+      "Prefix each line with > to quote a passage.",
+      "> Keep related diagrams and notes together.",
+    ],
+    [
+      "Alerts",
+      "Use Alerts to insert a note, tip, important message, warning or caution. Keep the > on each line.",
+      "> [!NOTE]\n> This guide uses the default port.\n\n> [!TIP]\n> Use a relative link.\n\n> [!IMPORTANT]\n> Save before sharing.\n\n> [!WARNING]\n> Reload replaces unsaved edits.\n\n> [!CAUTION]\n> Keep a backup.",
+    ],
+    [
+      "Links and anchors",
+      "Link to a website, a heading or another document. Markdown links open the saved preview. Plain URLs become links automatically. Use Ctrl or ⌘ with K.",
+      "[Setup](setup.md) · [Getting started](#getting-started)\n\nhttps://example.org",
+    ],
+    [
+      "Images",
+      "Use a relative path, a project-root path starting with / or a web URL. Local PNG, JPEG, GIF, SVG, WebP and AVIF files can be up to 10 MiB each.",
+      "![System overview](images/overview.png)",
+    ],
+    [
+      "Saved diagrams",
+      "Use image syntax to embed a static diagram or a normal link to open its editor. Use .kmd, .kermode, .mmd or .mermaid.",
+      "![Login flow](flows/login.kmd)\n\n[Edit the flow](flows/login.kmd)",
+    ],
+    [
+      "Kermode diagrams",
+      "Choose Diagram to insert a fenced Kermode block. The diagram updates as you edit.",
+      "```kermode\nkermode\nlayout right\nClient -> API -> Database\n```",
+    ],
+    [
+      "Animated diagrams",
+      "Choose More → Animated diagram or add a walkthrough to a Kermode flow. Press Play in the live or saved preview. Use All steps to jump to a step. For nested code samples, use four backticks around the diagram.",
+      "```kermode\n" +
+        lessons.find(([key]) => key === "walkthrough")[5]["First animation"] +
+        "\n```",
+    ],
+    [
+      "Mermaid diagrams",
+      "Choose More → Mermaid diagram for a fenced Mermaid block.",
+      "```mermaid\nflowchart LR\n  Client --> API --> Database\n```",
+    ],
+    [
+      "Code blocks",
+      "Surround code with three backticks. Add a language name for syntax highlighting in supported languages.",
+      '```js\nconst status = "ready";\n```',
+    ],
+    [
+      "Horizontal rules",
+      "Separate sections with a line of three hyphens and blank lines around it.",
+      "First section\n\n---\n\nSecond section",
+    ],
+    [
+      "Footnotes",
+      "Place a numbered reference in the text and a matching definition on a separate line.",
+      "See the deployment notes.[^1]\n\n[^1]: The default port is 4317.",
+    ],
+    [
+      "Math",
+      "Wrap inline math in single dollar signs. Use double dollar signs on separate lines or a math code fence for a block.",
+      "The area is $A = \\pi r^2$.\n\n$$\na^2 + b^2 = c^2\n$$",
+    ],
+    [
+      "Collapsible sections",
+      "Use details and summary to hide extra information. Supported HTML is sanitized before display.",
+      "<details>\n<summary>Deployment checklist</summary>\n\n- [ ] Run tests\n- [ ] Publish\n\n</details>",
+    ],
+    [
+      "Emoji",
+      "Use GitHub emoji shortcodes in regular text.",
+      ":white_check_mark: Ready for review :rocket:",
+    ],
+  ];
+  const list = $("#mdExamples");
+  const search = $("#mdSearch");
+  for (const [name, tip, example] of features) {
+    const row = document.createElement("section");
+    const title = document.createElement("h3");
+    title.textContent = name;
+    const usage = document.createElement("p");
+    usage.textContent = tip;
+    const code = document.createElement("pre");
+    code.textContent = example;
+    row.append(
+      exampleCopyButton("Markdown", name, example),
+      title,
+      usage,
+      code,
+    );
+    list.append(row);
+  }
+  search.oninput = () => {
+    const words = search.value.trim().toLowerCase().split(/\s+/);
+    let count = 0;
+    for (const row of list.children) {
+      const text = row.textContent.toLowerCase();
+      row.hidden = !words.every((word) => text.includes(word));
+      if (!row.hidden) count++;
+    }
+    $("#mdMatches").textContent = count
+      ? count + " of " + features.length + " features"
+      : "No matches. Try a shorter search.";
+  };
+  $("#mdClear").onclick = () => {
+    search.value = "";
+    search.oninput();
+    search.focus();
+  };
+  search.oninput();
+}
+
 function choose() {
   const reference = location.hash === "#reference";
+  const markdown = location.hash === "#markdown";
+  const guide = reference || markdown;
+  $("#markdown").hidden = !markdown;
+  $(".markdown-link").setAttribute("aria-current", markdown);
   $("#reference").hidden = !reference;
-  $("article").hidden = reference;
+  $("article").hidden = guide;
   $(".reference-link").setAttribute("aria-current", reference);
   const previous = index;
-  if (!reference)
+  if (!guide)
     index = Math.max(
       0,
       lessons.findIndex((l) => l[0] === location.hash.slice(1)),
@@ -231,7 +373,7 @@ function choose() {
   lessons.forEach(([key, title], i) => {
     const link = document.createElement("a");
     link.href = "#" + key;
-    link.setAttribute("aria-current", !reference && index === i);
+    link.setAttribute("aria-current", !guide && index === i);
     const n = document.createElement("span");
     n.textContent = completed.has(key) ? "✓" : i + 1;
     link.classList.toggle("done", completed.has(key));
@@ -240,9 +382,10 @@ function choose() {
   });
   $("progress").value = completed.size;
   $(".progress span").textContent = completed.size + " of 7 complete";
-  if (reference) {
+  if (guide) {
     player?.pause();
-    if (!$("#reference tbody")) setupReference(examples, mermaid);
+    if (markdown && !$("#mdExamples section")) setupMarkdownGuide();
+    if (reference && !$("#reference tbody")) setupReference(examples, mermaid);
     $(".course").scrollIntoView({ block: "start" });
     return;
   }
@@ -301,7 +444,7 @@ $("#reset").onclick = () => {
 };
 $("#try").onclick = () => {
   sessionStorage.setItem("lesson", $("textarea").value);
-  location.href = "/";
+  location.href = "/editor";
 };
 $("#prev").onclick = () => (location.hash = lessons[index - 1][0]);
 $("#finish").onclick = () => {
@@ -309,7 +452,7 @@ $("#finish").onclick = () => {
   try {
     localStorage.setItem("lessons", JSON.stringify([...completed]));
   } catch {}
-  if (index === lessons.length - 1) location.href = "/";
+  if (index === lessons.length - 1) location.href = "/editor";
   else location.hash = lessons[index + 1][0];
 };
 Promise.all(

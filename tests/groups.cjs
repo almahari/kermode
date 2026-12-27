@@ -47,7 +47,7 @@ walkthrough "Explore" {
       return format ? r.text() : r.json();
     };
     try {
-      await p.goto(url);
+      await p.goto(url + "/editor");
       await ready();
       await set(example);
       await click("#fit");

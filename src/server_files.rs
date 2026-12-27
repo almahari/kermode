@@ -22,7 +22,7 @@ struct Command {
     version: Option<String>,
 }
 const LIMIT: u64 = 1 << 20;
-const CONFLICT: &str = "This diagram changed on disk. Reopen it in Files or save a copy.";
+const CONFLICT: &str = "This file changed on disk. Reopen it in Files or save a copy.";
 
 fn valid(name: &str) -> bool {
     let stem = name
@@ -46,11 +46,11 @@ fn valid(name: &str) -> bool {
             .or_else(|| stem.strip_prefix("LPT"))
             .is_some_and(|s| s.chars().count() == 1 && "0123456789¹²³".contains(s)))
 }
-fn diagram(name: &str) -> bool {
+fn document(name: &str) -> bool {
     name.rsplit_once('.').is_some_and(|(_, ext)| {
         matches!(
             ext.to_ascii_lowercase().as_str(),
-            "kmd" | "kermode" | "mmd" | "mermaid"
+            "kmd" | "kermode" | "mmd" | "mermaid" | "md" | "markdown"
         )
     })
 }
@@ -79,21 +79,24 @@ fn revision(path: &Path, data: &[u8]) -> String {
     data.hash(&mut hash);
     format!("{:016x}", hash.finish())
 }
-fn read(path: &Path) -> Result<String, String> {
+fn read_bytes(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
     let meta = fs::symlink_metadata(path).map_err(io_error)?;
     if link(&meta) || !meta.is_file() {
-        return Err("Choose a regular diagram file".into());
+        return Err("Choose a regular file".into());
     }
     let mut bytes = Vec::new();
     fs::File::open(path)
         .map_err(io_error)?
-        .take(LIMIT + 1)
+        .take(limit + 1)
         .read_to_end(&mut bytes)
         .map_err(io_error)?;
-    if bytes.len() as u64 > LIMIT {
-        return Err("Diagram exceeds 1 MiB".into());
+    if bytes.len() as u64 > limit {
+        return Err(format!("File exceeds {} MiB", limit / LIMIT));
     }
-    String::from_utf8(bytes).map_err(|_| "Expected UTF-8 diagram source".into())
+    Ok(bytes)
+}
+fn read(path: &Path) -> Result<String, String> {
+    String::from_utf8(read_bytes(path, LIMIT)?).map_err(|_| "Expected UTF-8 source".into())
 }
 
 impl Library {
@@ -144,7 +147,7 @@ impl Library {
                     let Ok(meta) = fs::symlink_metadata(entry.path()) else {
                         continue;
                     };
-                    if !link(&meta) && (meta.is_dir() || meta.is_file() && diagram(&name)) {
+                    if !link(&meta) && (meta.is_dir() || meta.is_file() && document(&name)) {
                         entries.push(json!({"name":name,"folder":meta.is_dir()}));
                     }
                 }
@@ -156,7 +159,27 @@ impl Library {
                 fs::create_dir(path).map_err(io_error)?;
                 Ok(json!({}))
             }
-            _ if !diagram(name) => Err("Use .kmd, .kermode, .mmd or .mermaid".into()),
+            "image" => {
+                use base64::prelude::*;
+                let ext = path
+                    .extension()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or_default();
+                let mime = match ext.to_ascii_lowercase().as_str() {
+                    "jpg" | "jpeg" => "image/jpeg",
+                    "png" => "image/png",
+                    "webp" => "image/webp",
+                    "gif" => "image/gif",
+                    "svg" => "image/svg+xml",
+                    "avif" => "image/avif",
+                    _ => return Err("Unsupported image format".into()),
+                };
+                let data = BASE64_STANDARD.encode(read_bytes(&path, 10 * LIMIT)?);
+                Ok(json!({"mime":mime, "data":data}))
+            }
+            _ if !document(name) => {
+                Err("Use .md, .markdown, .kmd, .kermode, .mmd or .mermaid".into())
+            }
             "open" => {
                 let text = read(&path)?;
                 Ok(
@@ -164,7 +187,7 @@ impl Library {
                 )
             }
             "save" => {
-                let mut text = cmd.source.ok_or("Missing diagram source")?;
+                let mut text = cmd.source.ok_or("Missing source")?;
                 let mut permissions = None;
                 if let Some(expected) = &cmd.version {
                     let old = read(&path).map_err(|_| CONFLICT)?;
@@ -192,7 +215,7 @@ impl Library {
                     }
                 }
                 if text.len() as u64 > LIMIT {
-                    return Err("Diagram exceeds 1 MiB".into());
+                    return Err("File exceeds 1 MiB".into());
                 }
                 let tmp = dir.join(format!(
                     ".kermode-{}-{}.tmp",

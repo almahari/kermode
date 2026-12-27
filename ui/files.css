@@ -453,3 +453,64 @@
     width: min(216px, calc(100cqw - 52px));
   }
 }
+.fileHeading {
+  flex-wrap: wrap;
+}
+.fileHeading h1 {
+  margin-right: auto;
+}
+#fileBrowser #newDiagram,
+#fileBrowser #newMarkdown {
+  height: 36px;
+  padding-inline: 13px;
+  font-weight: 550;
+}
+#newMarkdown {
+  border: 1px solid #cfc2fb;
+  background: white;
+  color: var(--purple);
+}
+.documentRow,
+.documentRow a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.documentRow button {
+  min-width: 0;
+}
+.documentRow a {
+  color: var(--purple);
+  text-decoration: none;
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.documentRow a:hover {
+  background: #f2efff;
+}
+#fileEntries .markdownFile i:first-child {
+  background: #e4f5ef;
+  color: #137c68;
+}
+#fileEntries .diagramFile i:first-child {
+  background: #eaf1ff;
+  color: #3b69bd;
+}
+@media (max-width: 650px) {
+  .fileHeading h1 {
+    flex-basis: 100%;
+  }
+  .fileHeading {
+    gap: 6px;
+  }
+  #fileBrowser .fileHeading button {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .documentRow a span,
+  .fileHeading button i {
+    display: none;
+  }
+}

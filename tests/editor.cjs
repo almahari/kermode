@@ -8,7 +8,7 @@ const { chromium, webkit, firefox } = require("playwright"),
       p.setDefaultTimeout(5000);
       const errors = [];
       p.on("pageerror", (e) => errors.push(e.message));
-      await p.goto(process.env.KERMODE_URL || "http://127.0.0.1:4317");
+      await p.goto((process.env.KERMODE_URL || "http://127.0.0.1:4317") + "/editor");
       const ready = async () => {
         await p.waitForFunction(
           () =>
