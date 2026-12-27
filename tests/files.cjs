@@ -519,6 +519,18 @@ const os = require("node:os");
         await p.waitForSelector("#content table");
         assert(!(await p.isVisible("#source")));
         assert(!(await p.isVisible("#docBar")));
+        await p.setViewportSize({ width: 1440, height: 900 });
+        assert(
+          await p
+            .locator("#reader")
+            .evaluate(
+              (reader) =>
+                reader.querySelector("#content").offsetWidth ===
+                reader.clientWidth,
+            ),
+          "Saved Markdown preview fills the reader on wide screens",
+        );
+        await p.setViewportSize({ width: 375, height: 800 });
         await player.locator(".walk-all").click();
         await player.locator(".walk-overview[open]").waitFor();
         await player.locator(".walk-close").click();

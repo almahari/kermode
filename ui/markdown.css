@@ -169,20 +169,9 @@ main > #reader {
   overflow: auto;
 }
 article#content {
-  padding: clamp(18px, 3vw, 44px);
+  padding: clamp(16px, 3vw, 24px);
   width: 100%;
-  max-width: 980px;
-  margin: 0 auto;
   overflow-wrap: anywhere;
-}
-#editor[hidden] + #reader {
-  background: none;
-  padding: 28px 0;
-}
-#editor[hidden] + #reader article#content {
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 12px;
 }
 #content pre {
   white-space: pre;
@@ -270,9 +259,6 @@ body > #error,
   }
   textarea#source {
     padding: 12px;
-  }
-  #editor[hidden] + #reader {
-    padding: 0;
   }
 }
 [hidden] {
