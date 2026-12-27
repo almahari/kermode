@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
 using Kermode;
+using Microsoft.Extensions.Configuration;
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 
@@ -12,6 +13,7 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 // the first concurrent renders and the native Wasmtime library.
 if (args is ["--smoke", var folder])
 {
+    Check(File.Exists(Path.Combine(folder, "appsettings.json")), "Missing external appsettings.json");
     var exe = Path.GetFullPath(
         Path.Combine(folder, OperatingSystem.IsWindows() ? "kermode.exe" : "kermode")
     );
@@ -138,6 +140,35 @@ void Reject(Action action, string expected)
         return;
     }
     throw new Exception($"Expected error containing {expected}");
+}
+
+using (var config = new ConfigurationManager())
+{
+    var options = new Dictionary<string, string>();
+    (ushort, bool, string) Settings() => Kermode.Program.ServerSettings(config, options);
+    Check(Settings() == (4317, true, "diagrams"), "Built-in server defaults");
+    config["Kermode:DiagramsDirectory"] = "Docs";
+    config["Kermode:Port"] = "5000";
+    config["Kermode:OpenBrowser"] = "false";
+    Check(Settings() == (5000, false, "Docs"), "Kermode configuration");
+    config["KERMODE_DIAGRAMS_DIR"] = "Team docs";
+    config["KERMODE_PORT"] = "0";
+    config["KERMODE_OPEN_BROWSER"] = "true";
+    Check(Settings() == (0, true, "Team docs"), "Environment overrides");
+    config["KERMODE_PORT"] = "65536";
+    Reject(() => Settings(), "Port");
+    options["--port"] = "6000";
+    config["KERMODE_OPEN_BROWSER"] = "invalid";
+    Reject(() => Settings(), "OpenBrowser");
+    options["--no-open"] = "";
+    options["--diagrams-dir"] = " ";
+    Reject(() => Settings(), "DiagramsDirectory");
+    options["--diagrams-dir"] = "Custom";
+    Check(Settings() == (6000, false, "Custom"), "Command-line overrides");
+    options["--open"] = "";
+    Reject(() => Settings(), "either");
+    options.Remove("--no-open");
+    Check(Settings() == (6000, true, "Custom"), "Explicit browser launch");
 }
 
 var catalogs = new[] { "examples.json", "kermode.json" }

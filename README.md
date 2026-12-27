@@ -28,7 +28,7 @@ The browser keeps local tabs per server address. Opening a local file or templat
 
 ### Browse and save project files
 
-Choose **Files** in the top menu or visit [the Files page](http://127.0.0.1:4317/files) on the default server. **Diagram editor** returns to your draft. Browser Back and Forward navigate folder visits. The Rust and .NET servers both use `diagrams` under the directory where you launched Kermode. The terminal prints the full path at startup. The server creates the folder on first use. To use an existing folder, start the server with `--diagrams-dir`.
+Choose **Files** in the top menu or visit [the Files page](http://127.0.0.1:4317/files) on the default server. **Diagram editor** returns to your draft. Browser Back and Forward navigate folder visits. By default, the Rust and .NET servers both use `diagrams` under the directory where you launched Kermode. The terminal prints the full path at startup. The server creates the folder on first use. To use an existing folder, start the server with `--diagrams-dir`.
 
 ```powershell
 kermode.exe serve --diagrams-dir "D:\Team diagrams"
@@ -45,6 +45,37 @@ kermode serve --diagrams-dir "$HOME/Documents/Diagrams"
 - For files imported through **Open**, reselect the original file when reloading. The browser only has a copy. Use **Save as** to create a server file and reload it directly next time.
 - If the disk copy changed since opening, Kermode keeps your draft and refuses to overwrite it. Save a copy or use **Reload from disk** to load the latest version.
 - The browser works with UTF-8 `.md`, `.markdown`, `.kmd`, `.kermode`, `.mmd` and `.mermaid` sources in the configured folder. Choose a trusted, writable directory. Dot-prefixed entries, symbolic links and junctions are excluded. **Open** still imports a file from your computer and **Export** still downloads files to the browser.
+
+### .NET server settings
+
+Edit [appsettings.json](appsettings.json) beside `kermode`, `kermode.exe` or `kermode.dll` and restart the server. For source builds, edit the checkout's copy before building. The file ships separately even with single-file releases. The Rust build uses its existing command-line options.
+
+```json
+{
+  "Kermode": {
+    "DiagramsDirectory": "diagrams",
+    "Port": 4317,
+    "OpenBrowser": true
+  }
+}
+```
+
+Command-line options take precedence over environment variables, then the JSON settings, then the built-in defaults shown above. You can omit the file or individual settings.
+
+| Setting | Environment variable | Command-line override |
+| --- | --- | --- |
+| DiagramsDirectory | `KERMODE_DIAGRAMS_DIR` | `--diagrams-dir PATH` |
+| Port | `KERMODE_PORT` | `--port 0` for a free port, or 1–65535 |
+| OpenBrowser | `KERMODE_OPEN_BROWSER` | `--open` or `--no-open` |
+
+The standard .NET names `Kermode__DiagramsDirectory`, `Kermode__Port` and `Kermode__OpenBrowser` also work. The shorter names in the table win if both forms are set. Use `true` or `false` for browser launch.
+
+The directory holds both Markdown and diagram files. Relative paths resolve from the directory where you launch Kermode. Use an absolute path to open the same project from any location, for example `"D:/Team docs"` or `"/srv/kermode/docs"`.
+
+```sh
+export KERMODE_DIAGRAMS_DIR="$HOME/Documents/Kermode"
+kermode
+```
 
 ### Markdown documentation
 

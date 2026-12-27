@@ -13,12 +13,16 @@ internal static class Program
 {
     private const string Usage = """
         Kermode diagram editor and renderer
-          kermode [serve] [--port 4317] [--no-open] [--diagrams-dir PATH]
+          kermode [serve] [--port PORT] [--open | --no-open] [--diagrams-dir PATH]
           kermode example [--syntax kermode|mermaid] [NAME]
           kermode themes
           kermode render [FILE|-] [-o FILE] [--theme bloom] [--scale 2]
                          [--scenario NAME] [--step N | --animated]
         Output: SVG (default), PNG, JPEG, HTML, PDF, GIF or MP4.
+        Server settings in appsettings.json beside the executable (Kermode section):
+          DiagramsDirectory (diagrams), Port (4317, 0 for a free port), OpenBrowser (true).
+        Environment overrides: KERMODE_DIAGRAMS_DIR, KERMODE_PORT, KERMODE_OPEN_BROWSER.
+        Command-line options take precedence.
         """;
 
     public static async Task<int> Main(string[] args)
@@ -31,8 +35,10 @@ internal static class Program
                 Console.WriteLine(Usage);
             else if (args is ["--version" or "-V"])
                 Console.WriteLine("kermode 0.1.0 (.NET 8)");
+            else if (args.Length == 0 || args[0].StartsWith("--"))
+                await Run("serve", args);
             else
-                await Run(args.FirstOrDefault() ?? "serve", args.Skip(1).ToArray());
+                await Run(args[0], args[1..]);
             return 0;
         }
         catch (Exception ex)
@@ -48,7 +54,7 @@ internal static class Program
         string? file = null;
         var keys = command switch
         {
-            "serve" => new[] { "--port", "--no-open", "--diagrams-dir" },
+            "serve" => new[] { "--port", "--open", "--no-open", "--diagrams-dir" },
             "render" => ["--theme", "--scale", "--step", "--scenario", "--output", "--animated"],
             "example" => ["--syntax"],
             "themes" => [],
@@ -68,7 +74,7 @@ internal static class Program
             string key = pair[0] == "-o" ? "--output" : pair[0];
             if (!keys.Contains(key))
                 throw new ArgumentException($"Unknown option {key}");
-            if (key is "--no-open" or "--animated")
+            if (key is "--open" or "--no-open" or "--animated")
             {
                 if (pair.Length > 1)
                     throw new ArgumentException($"{key} does not take a value");
@@ -86,11 +92,7 @@ internal static class Program
         switch (command)
         {
             case "serve":
-                await Serve(
-                    ushort.Parse(options.GetValueOrDefault("--port", "4317")),
-                    !options.ContainsKey("--no-open"),
-                    options.GetValueOrDefault("--diagrams-dir", "diagrams")
-                );
+                await Serve(options);
                 return;
             case "themes":
                 Console.WriteLine(string.Join('\n', Renderer.Themes));
@@ -184,12 +186,45 @@ internal static class Program
         int? Step
     );
 
-    private static async Task Serve(int port, bool open, string diagramsDir)
+    internal static (ushort Port, bool OpenBrowser, string DiagramsDirectory) ServerSettings(
+        IConfiguration config,
+        IReadOnlyDictionary<string, string> options
+    )
     {
-        var library = new DiagramLibrary(diagramsDir);
+        var directory = options.GetValueOrDefault("--diagrams-dir")
+            ?? config["KERMODE_DIAGRAMS_DIR"]
+            ?? config["Kermode:DiagramsDirectory"]
+            ?? "diagrams";
+        if (string.IsNullOrWhiteSpace(directory))
+            throw Error("Kermode DiagramsDirectory must be a non-empty path.");
+
+        var portText = options.GetValueOrDefault("--port")
+            ?? config["KERMODE_PORT"]
+            ?? config["Kermode:Port"]
+            ?? "4317";
+        if (!ushort.TryParse(portText, out var port))
+            throw Error("Kermode Port must be an integer from 0 to 65535.");
+
+        bool open = options.ContainsKey("--open");
+        bool noOpen = options.ContainsKey("--no-open");
+        if (open && noOpen)
+            throw Error("Choose either --open or --no-open.");
+        if (!open && !noOpen)
+        {
+            var setting = config["KERMODE_OPEN_BROWSER"] ?? config["Kermode:OpenBrowser"] ?? "true";
+            if (!bool.TryParse(setting, out open))
+                throw Error("Kermode OpenBrowser must be true or false.");
+        }
+        return (port, open, directory);
+    }
+
+    private static async Task Serve(IReadOnlyDictionary<string, string> options)
+    {
         var builder = WebApplication.CreateSlimBuilder(
             new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory }
         );
+        var (port, open, diagramsDir) = ServerSettings(builder.Configuration, options);
+        var library = new DiagramLibrary(diagramsDir);
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(o =>
         {

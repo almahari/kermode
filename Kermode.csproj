@@ -17,6 +17,8 @@
   <ItemGroup>
     <PackageReference Include="Wasmtime" Version="[51.0.2]" />
     <Compile Include="dotnet/*.cs" />
+    <Content Include="appsettings.json" CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <InternalsVisibleTo Include="Kermode.Tests" />
     <EmbeddedResource Include="ui/*;assets/*.png;assets/kermode.ico;dotnet/deps/naiad.wasm.gz" LogicalName="%(Filename)%(Extension)" />
     <Content Include="licenses/*;skills/kermode-diagrams/SKILL.md;README.md" CopyToOutputDirectory="PreserveNewest" />
