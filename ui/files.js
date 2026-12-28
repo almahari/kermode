@@ -22,7 +22,6 @@ function setupFiles(studio) {
     input = $("fileName"),
     message = $("fileError");
   let folder = "",
-    root = "Diagrams",
     entries = [],
     requestId = 0,
     visitedEditor = false,
@@ -67,7 +66,7 @@ function setupFiles(studio) {
   function breadcrumbs() {
     crumbs.replaceChildren();
     let path = "";
-    for (const name of [root, ...(folder ? folder.split("/") : [])]) {
+    for (const name of ["Files", ...(folder ? folder.split("/") : [])]) {
       if (crumbs.childElementCount) {
         crumbs.append("›");
         path = path ? path + "/" + name : name;
@@ -159,7 +158,6 @@ function setupFiles(studio) {
     try {
       const result = await requestFile("list", path);
       if (id !== requestId) return;
-      root = result.root || "Diagrams";
       entries = result.entries.sort(
         (a, b) =>
           Number(b.folder) - Number(a.folder) ||
