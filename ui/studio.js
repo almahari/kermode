@@ -303,6 +303,7 @@ function setupStudio() {
             [
               "style",
               "place",
+              "click",
               "actor",
               "participant",
               "hide",
@@ -569,6 +570,7 @@ function setupStudio() {
     subroutine: "Show a reusable process with double side bars.",
     circle: "Draw a circular node.",
     place: "place ID X Y sets a node’s center.",
+    click: 'click ID "Guide.md" links a node to a project file in Files.',
     style: "style ID fill #RRGGBB stroke #RRGGBB text #RRGGBB",
     group:
       'group ID "Label" { opens a boundary around nodes. Close with } on its own line.',
@@ -727,11 +729,11 @@ function setupStudio() {
     const list = inTour
       ? "walkthrough step description flow pulse duration wait parallel branch delay color show hide highlight zoom background repeat"
       : isNative()
-        ? "layout down up left right grid group layer collapse hide box node pill database diamond circle document hexagon subroutine style place component gap links fill stroke text walkthrough actor title " +
+        ? "layout down up left right grid group layer collapse hide box node pill database diamond circle document hexagon subroutine style place click component gap links fill stroke text walkthrough actor title " +
           (nativeExamples?.["Mixed arrows"]
             ? "curve rounded smooth straight step radius head pattern width color"
             : "")
-        : "flowchart graph LR TD TB RL subgraph end style classDef linkStyle interpolate sequenceDiagram participant stateDiagram-v2 erDiagram classDiagram";
+        : "flowchart graph LR TD TB RL subgraph end style click classDef linkStyle interpolate sequenceDiagram participant stateDiagram-v2 erDiagram classDiagram";
     const items = [
       ...new Set([
         ...list.trim().split(/\s+/),

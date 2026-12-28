@@ -1,0 +1,41 @@
+article#content {
+  padding: clamp(16px, 3vw, 24px);
+  box-sizing: border-box;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+#content pre {
+  white-space: pre;
+}
+#content table {
+  overflow-wrap: normal;
+}
+#content .markdown-walkthrough {
+  margin: 16px auto;
+  border: 1px solid var(--line, #e4e4ec);
+  border-radius: 12px;
+  overflow: hidden;
+}
+#content .diagram {
+  display: block;
+  margin: 16px auto;
+  max-width: 100%;
+}
+body > #error,
+#content .problem {
+  color: #962536;
+  background: #fff1f1;
+  padding: 10px 18px;
+  overflow-wrap: anywhere;
+}
+#content li:has(> input[type="checkbox"]) {
+  list-style: none;
+}
+#content .math-display {
+  text-align: center;
+  overflow: auto;
+}
+#content:empty:before {
+  content: "This document is empty.";
+  color: #777587;
+}

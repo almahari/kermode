@@ -20,7 +20,9 @@ const lessons = [
       "What gets saved?":
         "This practice area is temporary. Open in editor copies the example into a draft. In Files, choose a folder and use Save as to keep a copy on the server.",
       "How do I open a saved diagram?":
-        "Choose Files in the top menu to open the file browser. Browse the folders and select a .kmd, .kermode, .mmd or .mermaid file. Edit in Code. A purple dot marks unsaved edits. Use Save or Ctrl+S (⌘S on Mac) to write your changes. If the file changed elsewhere, save a copy or reopen it.",
+        "Choose Files, expand a folder or search, then select a diagram to preview it in a tab. Choose Edit to work in Code. A purple dot marks unsaved edits. Use Save or Ctrl+S (⌘S on Mac), then choose Files to see the saved result. If the file changed elsewhere, save a copy or reload it.",
+      "Can I open related files together?":
+        'Select files in the tree or follow a file link in a preview. Files keeps the current tab open and reuses a tab for each path. In Markdown, try [Login](flows/login.kmd) or [[Docs/Setup|Setup]]. In a Kermode or Mermaid flowchart, add click A "Guide.md" to link node A to a document.',
       "How do I undo edits or read an outside change?":
         "In Code, open the arrow beside Save. Revert to saved restores the source last opened or saved. Reload from disk gets the current file. For a local import, reselect the file. Both actions support Undo.",
       "Where are my files?":
@@ -254,8 +256,13 @@ function setupMarkdownGuide() {
     ],
     [
       "Links and anchors",
-      "Link to a website, a heading or another document. Markdown links open the saved preview. Plain URLs become links automatically. Use Ctrl or ⌘ with K.",
-      "[Setup](setup.md) · [Getting started](#getting-started)\n\nhttps://example.org",
+      "In Files, links to notes and diagrams open preview tabs. A heading in the same document stays in this tab. Use Ctrl or ⌘ with K to insert a link.",
+      "[Setup](setup.md#requirements) · [Getting started](#getting-started)\n\n[Login](../flows/login.kmd) · https://example.org",
+    ],
+    [
+      "Wiki links",
+      "Write a note name in double brackets. Files checks the same folder first, then searches the project. Include a project path for duplicate names. Add a heading with # or a label after |.",
+      "[[Setup]] · [[Docs/Setup#Requirements|Before you start]] · [[flows/login.kmd|Login]]",
     ],
     [
       "Images",

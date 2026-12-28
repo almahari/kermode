@@ -3,6 +3,7 @@ namespace Kermode;
 internal sealed class Scene
 {
     public Dictionary<string, double[]> Nodes { get; } = [];
+    public Dictionary<string, string> FileLinks { get; set; } = [];
     public List<string[]> Edges { get; } = [];
     public List<GroupInfo> Groups { get; } = [];
 

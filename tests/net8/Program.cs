@@ -49,7 +49,12 @@ if (args is ["--smoke", var folder])
             string page = await http.GetStringAsync(route);
             Check(page.Contains("href=\"/favicon.ico\""), $"Missing favicon on {route}");
             if (route == "/files")
-                Check(page.Contains("id=\"fileBrowser\""), "Files page unavailable");
+            {
+                foreach (var id in new[] { "fileEntries", "previewTabs", "editPreview" })
+                    Check(page.Contains($"id=\"{id}\""), $"Files page missing {id}");
+                foreach (var asset in new[] { "workspace.js", "reader.js", "reader.css" })
+                    Check((await http.GetStringAsync("/" + asset)).Length > 0, $"Missing {asset}");
+            }
             if (route == "/")
                 Check(page.Contains("Kermode"), "Editor unavailable");
         }
@@ -170,6 +175,13 @@ using (var config = new ConfigurationManager())
     options.Remove("--no-open");
     Check(Settings() == (6000, true, "Custom"), "Explicit browser launch");
 }
+
+var linked = Renderer.Draw("kermode\nA -> B\nclick A \"../Docs/First steps.md#setup\"", "bloom");
+Check(linked.Scene.FileLinks["A"] == "../Docs/First steps.md#setup", "Project file link");
+Check(!linked.Svg.Contains("First steps"), "Project paths stay out of SVG");
+Reject(() => Renderer.Draw("kermode\nA -> B\nclick C \"Guide.md\"", "bloom"), "Unknown node");
+var customClick = Renderer.Draw("kermode\ncomponent click box\nclick A \"Old label\"", "bloom");
+Check(customClick.Scene.FileLinks.Count == 0, "Custom click component");
 
 var catalogs = new[] { "examples.json", "kermode.json" }
     .Select(n => JsonSerializer.Deserialize<Dictionary<string, string>>(Assets.Text(n))!)

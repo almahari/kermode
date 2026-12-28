@@ -21,6 +21,8 @@ pub struct Group {
 pub struct Scene {
     pub nodes: BTreeMap<String, [f64; 4]>,
     pub edges: Vec<(String, String, String)>,
+    #[serde(rename = "fileLinks", skip_serializing_if = "BTreeMap::is_empty")]
+    pub file_links: BTreeMap<String, String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<Group>,
 }

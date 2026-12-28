@@ -6,6 +6,14 @@ let player,
   wantedScenario = 0,
   wantedStep = 0;
 const icons = {
+  sidebar: "M3 4h18v16H3z M9 4v16",
+  diagramPlus: "M3 3h6v6H3z M15 15h6v6h-6z M6 9v6q0 3 3 3h6 M14 6h7m-3.5-3.5v7",
+  pagePlus: "M5 3h9l5 5v13H5z M14 3v6h5 M9 15h6m-3-3v6",
+  foldAll: "M6 3l6 6 6-6M6 21l6-6 6 6",
+  locate:
+    "M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 2v5m0 10v5M2 12h5m10 0h5M12 12h.01",
+  external: "M14 3h7v7 M21 3 10 14 M10 5H4v15h15v-6",
+  diagram: "M3 3h6v6H3z M15 15h6v6h-6z M6 9v6q0 3 3 3h6",
   back: "M20 12H4m6-6-6 6 6 6",
   local: "M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6",
   next: "M9 6l6 6-6 6",
@@ -199,8 +207,8 @@ function paint() {
   const lines = source.value.split("\n");
   $("nums").textContent = lines.map((_, i) => i + 1).join("\n") + "\n ";
   const pattern = isNative()
-    ? /\/\/.*$|"(?:\\.|[^"\\])*"|\b(?:walkthrough|step|parallel|branch|wait|duration|description|pulse|highlight|show|hide|zoom|background|repeat|delay|color|kermode|flow|sequence|pie|timeline|bar|line|title|layout|grid|up|down|left|right|component|group|layer|collapse|style|place|gap|links|curve|radius|pattern|head|width|rounded|straight|smooth|dotted|dashed|solid|fill|stroke|text|box|node|diamond|database|document|hexagon|subroutine|pill|circle|actor)\b|&lt;--?>|-\.->|==>|[-=]>|#[a-fA-F0-9]{6}|\b[A-Z]\b/g
-    : /%%.*$|\b(?:flowchart|graph|sequenceDiagram|stateDiagram|classDiagram|erDiagram|gantt|mindmap|pie|journey|gitGraph|TD|TB|LR|RL|BT|classDef|linkStyle|interpolate|style|subgraph|end|participant|title|section|class|state|actor)\b|\|[^|]*\||[-.=]+>|\b[A-Z]\b|[()[\]{}]|"[^"]*"/g;
+    ? /\/\/.*$|"(?:\\.|[^"\\])*"|\b(?:walkthrough|step|parallel|branch|wait|duration|description|pulse|highlight|show|hide|zoom|background|repeat|delay|color|kermode|flow|sequence|pie|timeline|bar|line|title|layout|grid|up|down|left|right|component|group|layer|collapse|style|place|click|gap|links|curve|radius|pattern|head|width|rounded|straight|smooth|dotted|dashed|solid|fill|stroke|text|box|node|diamond|database|document|hexagon|subroutine|pill|circle|actor)\b|&lt;--?>|-\.->|==>|[-=]>|#[a-fA-F0-9]{6}|\b[A-Z]\b/g
+    : /%%.*$|\b(?:flowchart|graph|sequenceDiagram|stateDiagram|classDiagram|erDiagram|gantt|mindmap|pie|journey|gitGraph|TD|TB|LR|RL|BT|classDef|linkStyle|interpolate|style|click|subgraph|end|participant|title|section|class|state|actor)\b|\|[^|]*\||[-.=]+>|\b[A-Z]\b|[()[\]{}]|"[^"]*"/g;
   $("highlight").innerHTML =
     lines
       .map((line) =>

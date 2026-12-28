@@ -7,7 +7,6 @@ const editing = location.pathname === "/markdown";
 // Standalone previews have no live preview toolbar.
 if (!editing) $("edit").before($("copyLink"));
 const markdown = /\.(md|markdown)$/i;
-const diagram = /\.(kmd|kermode|mmd|mermaid)$/i;
 let source = $("source");
 const content = $("content");
 let saved,
@@ -30,7 +29,7 @@ if (editing) {
 function updatePath() {
   folder = path.split("/").slice(0, -1).join("/");
   const query = "?file=" + encodeURIComponent(path);
-  $("files").href = "/files" + (folder ? "#" + encodeURIComponent(folder) : "");
+  $("files").href = "/files" + query;
   $("preview").href = "/preview" + query;
   $("edit").href = "/markdown" + query;
   $("path").textContent = $("path").title = path;
@@ -180,231 +179,11 @@ function error(message = "") {
   $("error").hidden = !message;
 }
 
-// Resolve relative references against the document, never the server's URL space.
-function localPath(ref) {
-  const parts = ref.startsWith("/") || !folder ? [] : folder.split("/");
-  for (const part of ref.split(/[?#]/)[0].split("/")) {
-    const name = decodeURIComponent(part);
-    if (!name || name === ".") continue;
-    if (name === "..") {
-      if (!parts.length) throw Error("Outside the project folder");
-      parts.pop();
-    } else parts.push(name);
-  }
-  return parts.join("/");
-}
-
-function prepareLink(a) {
-  const href = a.getAttribute("href").trim();
-  if (/^(#|https?:|mailto:|tel:|\/\/)/i.test(href)) return;
-  a.removeAttribute("href");
-  try {
-    const target = localPath(href);
-    if (markdown.test(target) || diagram.test(target)) {
-      const route = markdown.test(target) ? "/preview" : "/editor";
-      a.href =
-        route +
-        "?file=" +
-        encodeURIComponent(target) +
-        (href.match(/#.*$/)?.[0] || "");
-    }
-  } catch {
-    /* Ignore malformed references. */
-  }
-}
-
-async function renderDiagram(text, interactive = false) {
-  const response = await fetch("/render", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ source: text }),
-  });
-  if (!response.ok) throw Error(await response.text());
-  const data = await response.json();
-  if (interactive && data.tours.length) return data;
-  // Keep rendered SVG in an image context, isolated from the editor DOM.
-  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(data.svg);
-}
-
-async function asset(ref) {
-  const file = localPath(ref);
-  if (diagram.test(file))
-    return renderDiagram((await requestFile("open", file)).source);
-  const { mime, data } = await requestFile("image", file);
-  return "data:" + mime + ";base64," + data;
-}
-
-// Reuse unchanged assets while typing. Drop entries when removed or reloaded.
-const cache = new Map();
-// A separate shadow tree keeps marker IDs and player styling local to each
-// walkthrough. Retain unchanged players while editing surrounding prose.
-const players = new Map();
-function removePlayers(keep = new Set()) {
-  for (const [id, entry] of players) {
-    if (keep.has(id)) continue;
-    entry.player.pause();
-    players.delete(id);
-  }
-}
-window.addEventListener("pagehide", () => {
-  for (const { player } of players.values()) player.pause();
-});
-
-function loadImage(img, key, load, playerId) {
-  const failed = (reason) => {
-    const notice = document.createElement("span");
-    notice.className = "problem";
-    notice.textContent = (img.alt || "Image") + " — " + reason;
-    img.replaceWith(notice);
-  };
-  img.onerror = () => failed("Unable to display image");
-  const job = cache.get(key) || load();
-  cache.set(key, job);
-  job
-    .then((result) => {
-      if (!img.isConnected) return;
-      if (typeof result === "string") {
-        img.src = result;
-        return;
-      }
-      const host = document.createElement("div");
-      host.className = "markdown-walkthrough";
-      const shadow = host.attachShadow({ mode: "open" });
-      shadow.append($("walkthroughTemplate").content.cloneNode(true));
-      const player = createPlayer(shadow.querySelector(".player"), result);
-      players.set(playerId, { host, player });
-      img.replaceWith(host);
-    })
-    .catch((e) => failed(e.message));
-}
-
-function decorate(fragment) {
-  const slugs = new GFM.Slugger();
-  for (const heading of fragment.querySelectorAll("h1,h2,h3,h4,h5,h6")) {
-    if (!heading.id) heading.id = slugs.slug(heading.textContent);
-  }
-  for (const input of fragment.querySelectorAll("input")) {
-    if (input.type !== "checkbox") input.remove();
-    else input.disabled = true;
-  }
-  for (const p of fragment.querySelectorAll("blockquote > p:first-child")) {
-    const first = p.firstChild;
-    const match = first?.nodeValue?.match(
-      /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:\s|$)/i,
-    );
-    if (!match) continue;
-    const type = match[1].toLowerCase();
-    p.parentNode.className = "markdown-alert markdown-alert-" + type;
-    const title = document.createElement("div");
-    title.className = "markdown-alert-title";
-    title.textContent = type[0].toUpperCase() + type.slice(1);
-    first.nodeValue = first.nodeValue.slice(match[0].length);
-    p.before(title);
-  }
-  const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) {
-    const text = walker.currentNode;
-    if (!text.parentElement?.closest("pre,code,math"))
-      text.data = text.data.replace(/:([\w+-]+):/g, (token, name) =>
-        Object.hasOwn(GFM.nameToEmoji, name) ? GFM.nameToEmoji[name] : token,
-      );
-  }
-  for (const a of fragment.querySelectorAll("a[href]")) prepareLink(a);
-}
-
+let reader;
 function render() {
-  try {
-    const fragment = GFM.DOMPurify.sanitize(GFM.parse(source.value), {
-      RETURN_DOM_FRAGMENT: true,
-      ALLOWED_TAGS: (
-        "a abbr b bdi bdo blockquote br caption cite code dd del details div dl dt em " +
-        "figcaption figure h1 h2 h3 h4 h5 h6 hr i img input ins kbd li mark ol p pre q " +
-        "rp rt ruby s samp section small span strike strong sub summary sup table tbody td tfoot th " +
-        "thead tr u ul var wbr math mrow mi mn mo mtext ms mspace msup msub msubsup " +
-        "mfrac mroot msqrt mover munder munderover mstyle mtable mtr mtd mpadded mphantom menclose"
-      ).split(" "),
-      FORBID_CONTENTS: [
-        "annotation",
-        "script",
-        "style",
-        "iframe",
-        "template",
-        "svg",
-      ],
-      ALLOWED_ATTR: [
-        "href",
-        "id",
-        "class",
-        "title",
-        "src",
-        "alt",
-        "width",
-        "height",
-        "align",
-        "open",
-        "start",
-        "checked",
-        "disabled",
-        "type",
-        "colspan",
-        "rowspan",
-        "display",
-        "mathvariant",
-      ],
-    });
-    decorate(fragment);
-    const used = new Set();
-    const activePlayers = new Set();
-    const occurrences = new Map();
-    for (const img of fragment.querySelectorAll("img")) {
-      const ref = (img.getAttribute("src") || "").trim();
-      if (/^(https?:\/\/|\/\/|data:image\/)/i.test(ref)) continue;
-      img.removeAttribute("src");
-      used.add(ref);
-      loadImage(img, ref, () => asset(ref));
-    }
-    for (const code of fragment.querySelectorAll("pre > code")) {
-      const lang = code.className
-        .match(/\blanguage-([^\s]+)/i)?.[1]
-        .toLowerCase();
-      if (["kermode", "kmd", "mermaid", "mmd"].includes(lang)) {
-        const native = lang === "kermode" || lang === "kmd";
-        const text =
-          native && !/^\s*kermode\b/i.test(code.textContent)
-            ? "kermode\n" + code.textContent
-            : code.textContent;
-        const img = document.createElement("img");
-        img.alt = lang + " diagram";
-        img.className = "diagram";
-        code.parentNode.replaceWith(img);
-        const key = "\0" + text;
-        used.add(key);
-        const occurrence = occurrences.get(key) || 0;
-        occurrences.set(key, occurrence + 1);
-        const playerId = occurrence + key;
-        activePlayers.add(playerId);
-        const previous = players.get(playerId);
-        if (previous) img.replaceWith(previous.host);
-        else loadImage(img, key, () => renderDiagram(text, true), playerId);
-      } else if (lang === "math") {
-        const block = document.createElement("div");
-        block.className = "math-display";
-        GFM.renderMath(code.textContent, block);
-        code.parentNode.replaceWith(block);
-      } else if (lang && GFM.highlight.getLanguage(lang)) {
-        code.innerHTML = GFM.highlight.highlight(code.textContent, {
-          language: lang,
-        }).value;
-      }
-    }
-    for (const key of cache.keys()) if (!used.has(key)) cache.delete(key);
-    removePlayers(activePlayers);
-    content.replaceChildren(fragment);
-  } catch (e) {
-    removePlayers();
-    content.textContent = "Preview failed. " + e.message;
-  }
+  reader.render(source.value);
 }
+window.addEventListener("pagehide", () => reader?.pause());
 
 function status() {
   const dirty = source.value !== saved;
@@ -419,13 +198,7 @@ function status() {
 }
 
 function scrollToAnchor() {
-  if (!location.hash) return;
-  try {
-    const target = decodeURIComponent(location.hash.slice(1));
-    content.querySelector("#" + CSS.escape(target))?.scrollIntoView();
-  } catch {
-    /* Ignore a malformed fragment. */
-  }
+  reader?.anchor(location.hash);
 }
 window.addEventListener("hashchange", scrollToAnchor);
 
@@ -480,8 +253,8 @@ async function openDocument(reload = false, initialData) {
       persistTabs();
       persistDraft();
     }
-    cache.clear();
-    removePlayers();
+    reader?.pause();
+    reader = createMarkdownReader(content, path);
     render();
     if (editing) source.focus();
     source.scrollTop = reload ? 0 : tab.scroll || 0;
@@ -489,7 +262,7 @@ async function openDocument(reload = false, initialData) {
     scrollToAnchor();
   } catch (e) {
     if (!version) {
-      removePlayers();
+      reader?.pause();
       content.textContent = "Document unavailable";
       $("editor").hidden =
         $("mdTools").hidden =

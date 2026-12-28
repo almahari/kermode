@@ -32,7 +32,7 @@ fn serve(server: &Server, host: &str, library: &Library) {
         };
         let images = if matches!(
             request.url().split('?').next(),
-            Some("/markdown" | "/preview")
+            Some("/" | "/editor" | "/files" | "/markdown" | "/preview")
         ) {
             "https: http:"
         } else {
@@ -106,6 +106,17 @@ fn handle(
         )),
         (&Method::Get, "/files.css") => {
             Ok(("text/css", include_bytes!("../ui/files.css").to_vec()))
+        }
+        (&Method::Get, "/workspace.js") => Ok((
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/workspace.js").to_vec(),
+        )),
+        (&Method::Get, "/reader.js") => Ok((
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/reader.js").to_vec(),
+        )),
+        (&Method::Get, "/reader.css") => {
+            Ok(("text/css", include_bytes!("../ui/reader.css").to_vec()))
         }
         (&Method::Get, "/studio.js") => Ok((
             "text/javascript; charset=utf-8",

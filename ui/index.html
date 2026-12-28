@@ -11,6 +11,8 @@
     <script src="/js-yaml.min.js" defer></script>
     <script src="/importers.js" defer></script>
     <link rel="stylesheet" href="/files.css" />
+    <script src="/reader.js" defer></script>
+    <script src="/workspace.js" defer></script>
     <script src="/files.js" defer></script>
     <script src="/studio.js" defer></script>
     <script src="/placement.js" defer></script>
@@ -98,63 +100,154 @@
         </div>
       </div>
     </header>
-    <section id="fileBrowser" role="main" hidden aria-labelledby="filesHeading">
-      <div class="filePage">
+    <section id="fileBrowser" role="main" hidden aria-label="Project files">
+      <aside id="fileSidebar" aria-labelledby="filesHeading">
         <div class="fileHeading">
-          <h1 id="filesHeading" tabindex="-1">Project files</h1>
-          <button id="newDiagram" class="primary">
-            <i data-icon="plus"></i>New diagram
+          <h1 id="filesHeading" tabindex="-1">Files</h1>
+          <button id="newDiagram" title="New diagram" aria-label="New diagram">
+            <i data-icon="diagramPlus"></i>
           </button>
-          <button id="newMarkdown"><i data-icon="page"></i>New Markdown</button>
-          <button id="newFolder" title="New folder">
-            <i data-icon="folderPlus"></i>New folder
+          <button
+            id="newMarkdown"
+            title="New Markdown"
+            aria-label="New Markdown"
+          >
+            <i data-icon="pagePlus"></i>
+          </button>
+          <button id="newFolder" title="New folder" aria-label="New folder">
+            <i data-icon="folderPlus"></i>
+          </button>
+          <button
+            id="returnPreview"
+            hidden
+            title="Return to preview"
+            aria-label="Return to preview"
+          >
+            <i data-icon="next"></i>
           </button>
         </div>
-        <div class="fileActions">
-          <i data-icon="code"></i>
+        <label class="fileFilter">
+          <i data-icon="find"></i>
+          <input
+            id="fileFilter"
+            type="search"
+            placeholder="Search files"
+            aria-label="Search files"
+            autocomplete="off"
+          />
+        </label>
+        <div class="fileTools">
+          <nav id="breadcrumbs" aria-label="Selected folder"></nav>
+          <button
+            id="collapseFolders"
+            title="Collapse all folders"
+            aria-label="Collapse all folders"
+          >
+            <i data-icon="foldAll"></i>
+          </button>
+          <button
+            id="refreshFiles"
+            title="Refresh files"
+            aria-label="Refresh files"
+          >
+            <i data-icon="refresh"></i>
+          </button>
+        </div>
+        <form id="fileForm" hidden>
+          <label for="fileName" id="filePrompt"></label>
+          <input id="fileName" required autocomplete="off" />
+          <button class="primary" id="fileSubmit"></button>
+          <button
+            id="fileCancel"
+            type="button"
+            title="Cancel"
+            aria-label="Cancel"
+          >
+            <i data-icon="close"></i>
+          </button>
+        </form>
+        <p id="fileError" role="alert" hidden></p>
+        <div id="fileEntries" role="tree" aria-label="Project files"></div>
+        <div id="treeStatus" role="status"></div>
+        <div
+          class="fileActions"
+          hidden
+          role="group"
+          aria-label="Diagram editor"
+        >
           <div class="fileDetails">
+            <span>Diagram editor</span>
             <small id="fileState"></small>
-            <strong id="fileLocation"></strong>
           </div>
+          <strong id="fileLocation"></strong>
           <button id="saveCurrent" class="primary">Save</button>
           <button id="saveAs">Save as…</button>
         </div>
-        <div class="fileList">
-          <div class="fileTools">
-            <nav id="breadcrumbs" aria-label="Project folder"></nav>
-            <div class="fileFilter">
-              <i data-icon="find"></i>
-              <input
-                id="fileFilter"
-                type="search"
-                placeholder="Filter this folder"
-                aria-label="Filter this folder"
-              />
-            </div>
-            <button
-              id="refreshFiles"
-              title="Refresh folder"
-              aria-label="Refresh folder"
-            >
-              <i data-icon="refresh"></i>
-            </button>
-          </div>
-          <form id="fileForm" hidden>
-            <input id="fileName" required autocomplete="off" />
-            <button class="primary" id="fileSubmit"></button>
-            <button
-              id="fileCancel"
-              type="button"
-              title="Cancel"
-              aria-label="Cancel"
-            >
-              <i data-icon="close"></i>
-            </button>
-          </form>
-          <p id="fileError" role="alert" hidden></p>
-          <div id="fileEntries" aria-live="polite"></div>
+      </aside>
+      <div
+        id="fileDivider"
+        role="separator"
+        aria-label="Resize file tree"
+        aria-orientation="vertical"
+        tabindex="0"
+      ></div>
+      <section id="fileWorkspace" aria-label="File previews">
+        <div class="previewStrip">
+          <button
+            id="toggleFileTree"
+            title="Toggle file tree"
+            aria-label="Toggle file tree"
+            aria-expanded="true"
+            aria-controls="fileSidebar"
+          >
+            <i data-icon="sidebar"></i>
+          </button>
+          <div id="previewTabs" role="tablist" aria-label="Open previews"></div>
         </div>
-      </div>
+        <div id="previewTools" hidden>
+          <button
+            id="revealFile"
+            title="Show in file tree"
+            aria-label="Show in file tree"
+          >
+            <i data-icon="locate"></i>
+          </button>
+          <span id="previewPath" dir="auto" aria-live="polite"></span>
+          <button
+            id="reloadPreview"
+            title="Reload saved preview"
+            aria-label="Reload saved preview"
+          >
+            <i data-icon="refresh"></i>
+          </button>
+          <a
+            id="standalonePreview"
+            title="Open saved preview in a new tab"
+            aria-label="Open saved preview in a new tab"
+            target="_blank"
+            rel="noopener"
+            ><i data-icon="external"></i
+          ></a>
+          <button id="editPreview" class="primary">
+            <i data-icon="edit"></i>Edit
+          </button>
+        </div>
+        <div id="previewPanes">
+          <div id="previewWelcome">
+            <img src="/bear.png" alt="" width="116" height="116" />
+            <h2>Open a project file</h2>
+            <p>Select a file in the tree to preview it here.</p>
+            <div>
+              <button id="welcomeDiagram">
+                <i data-icon="layers"></i>New diagram
+              </button>
+              <button id="welcomeMarkdown">
+                <i data-icon="page"></i>New Markdown
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
     </section>
     <main id="editorPage" hidden>
       <section id="left">

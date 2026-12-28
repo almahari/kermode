@@ -202,6 +202,7 @@ struct Edge {
 struct Graph {
     nodes: Vec<(String, Node)>,
     index: BTreeMap<String, usize>,
+    file_links: BTreeMap<String, String>,
     edges: Vec<Edge>,
     frames: Vec<usize>,
     stack: Vec<usize>,
@@ -315,6 +316,10 @@ impl Graph {
                 )
             }
             ["links", v] => self.line = Some(color(v)?),
+            ["click", key, path] if !self.components.contains_key("click") => {
+                self.node(key)?;
+                self.file_links.insert(key.to_string(), label(path)?);
+            }
             ["place", key, x, y] => self.node(key)?.position = Some((coord(x)?, coord(y)?)),
             ["style", key, args @ ..] if !args.is_empty() => {
                 self.node(key)?.component.apply(args)?
@@ -490,6 +495,23 @@ mod tests {
             draw(src, "bloom").unwrap().svg,
             crate::mermaid(src, "bloom").unwrap().svg
         );
+    }
+    #[test]
+    fn project_links_are_metadata() {
+        let src = "kermode\nA -> B\nclick A \"../Docs/First steps.md#setup\"";
+        let drawing = draw(src, "bloom").unwrap();
+        assert_eq!(
+            drawing.scene.file_links["A"],
+            "../Docs/First steps.md#setup"
+        );
+        assert!(!drawing.svg.contains("First steps"));
+        assert!(draw("kermode\nA -> B\nclick C \"Guide.md\"", "bloom").is_err());
+        let custom = draw(
+            "kermode\ncomponent click box\nclick A \"Old label\"",
+            "bloom",
+        )
+        .unwrap();
+        assert!(custom.scene.file_links.is_empty());
     }
     #[test]
     fn flow_components_and_labels() {

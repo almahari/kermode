@@ -88,6 +88,7 @@ internal sealed partial class Graph
 
     private readonly Dictionary<string, Node> nodes = [];
     private readonly Dictionary<string, Style> components = [];
+    private readonly Dictionary<string, string> fileLinks = [];
     private readonly List<Edge> edges = [];
     private string direction = "TB";
     private ArrowStyle defaults = new(Curve: "auto", Radius: 12);
@@ -185,6 +186,9 @@ internal sealed partial class Graph
                 break;
             case ["links", var color]:
                 defaults = defaults.With("color", color);
+                break;
+            case ["click", var id, var path] when !components.ContainsKey("click"):
+                fileLinks[Get(id).Key] = Label(path);
                 break;
             case ["curve" or "radius", var value] when !components.ContainsKey(t[0]):
                 defaults = defaults.With(t[0], value);
@@ -316,6 +320,7 @@ internal sealed partial class Graph
         string? bg = theme.Contains("dark") ? "#191c2b" : null;
         string line = defaults.Color ?? metrics.line;
         var canvas = new Canvas(line, bg, false);
+        canvas.Scene.FileLinks = fileLinks;
         bool grouped = frames.Count > 0;
         Plan? plan = null;
         if (grouped)

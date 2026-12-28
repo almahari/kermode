@@ -388,6 +388,7 @@ pub(super) fn draw(graph: Graph, name: &str) -> Result<Drawing> {
     let svg = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="{x} {y} {width} {height}" role="img" font-family="Arial, sans-serif" font-size="16" font-weight="bold" text-anchor="middle">{bg}{body}</svg>"#
     );
+    scene.file_links = graph.file_links;
     Ok(Drawing {
         svg,
         warnings: vec![],

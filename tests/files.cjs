@@ -8,6 +8,239 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 
+async function checkWorkspace(browser, url, root) {
+  const docs = path.join(root, "Handbook");
+  const extra = path.join(docs, "Extras");
+  fs.mkdirSync(extra, { recursive: true });
+  const guide = [
+    "# Handbook",
+    "",
+    "[Next](Part%202.md#details) · [Here](#appendix) · [Portal](Map.mmd)",
+    "",
+    "[[Handbook/Extras/Guide|Other guide]] · [[Remote note]] · [[Tour.kmd|Play]]",
+    "",
+    "[Route](/preview?file=Handbook%2FPart%202.md) · [Missing](Missing.md)",
+    "",
+    "[Website](https://example.org/guide.md) · [Invalid](../../Private.md)",
+    "",
+    "`[[Code]]`",
+    "",
+    "```mermaid",
+    "flowchart LR",
+    "  A --> B",
+    '  click A "Part%202.md"',
+    "```",
+    "",
+    "Text\n\n".repeat(35),
+    "## Appendix",
+  ].join("\n");
+  const part =
+    "# Part 2\n\n" + "Text\n\n".repeat(35) + "## Details\n\n[Back](./Guide.md)";
+  fs.writeFileSync(path.join(docs, "Guide.md"), guide);
+  fs.writeFileSync(
+    path.join(extra, "Guide.md"),
+    "# Second guide\n\n[[../Guide|Go back]]",
+  );
+  fs.writeFileSync(path.join(extra, "Remote note.markdown"), "# Remote");
+  fs.writeFileSync(path.join(docs, "Part 2.md"), part);
+  fs.writeFileSync(
+    path.join(docs, "Tour.kmd"),
+    require("../ui/kermode.json")["Login walkthrough"].replace(
+      'walkthrough "Successful login"',
+      'click ui "Guide.md"\nwalkthrough "Successful login"',
+    ),
+  );
+  fs.writeFileSync(
+    path.join(docs, "Map.mmd"),
+    'flowchart LR\n  A[Start] --> B[More]\n  click A "Guide.md"',
+  );
+  const missing = path.join(docs, "Missing.md");
+  if (fs.existsSync(missing)) fs.unlinkSync(missing);
+  const p = await browser.newPage({ viewport: { width: 1180, height: 740 } });
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  p.setDefaultTimeout(8000);
+  const tree = (file) => p.locator('#fileEntries [data-path="' + file + '"]');
+  const preview = p.locator(".filePane:visible");
+  const tabs = p.locator('#previewTabs [role="tab"]');
+  const tab = (file) =>
+    p.getByRole("tab", { name: "Handbook/" + file, exact: true });
+  const link = (name) => preview.getByRole("link", { name, exact: true });
+  const loaded = async (file, selector) => {
+    await p.waitForSelector(
+      '#previewTabs [aria-selected="true"][title="Handbook/' + file + '"]',
+    );
+    await preview.locator(selector).first().waitFor();
+    await p.waitForSelector(".filePane:visible:not([aria-busy])");
+    assert.equal(await p.textContent("#previewPath"), "Handbook/" + file);
+    assert.equal(new URL(p.url()).searchParams.get("file"), "Handbook/" + file);
+    assert(!(await p.isVisible("#editorPage")));
+  };
+  await p.goto(url + "/files");
+  await p.waitForSelector("#previewWelcome:visible");
+  assert.equal(await tree("Handbook/Guide.md").count(), 0);
+  await tree("Handbook").press("ArrowRight");
+  await tree("Handbook/Extras").waitFor();
+  assert.equal(await tree("Handbook").getAttribute("aria-expanded"), "true");
+  await tree("Handbook").press("ArrowRight");
+  assert.equal(
+    await p.evaluate(() => document.activeElement.dataset.path),
+    "Handbook/Extras",
+  );
+  await tree("Handbook/Extras").press("ArrowLeft");
+  assert.equal(
+    await p.evaluate(() => document.activeElement.dataset.path),
+    "Handbook",
+  );
+  await p.click("#collapseFolders");
+  await p.fill("#fileFilter", "guide.md");
+  await tree("Handbook/Extras/Guide.md").waitFor();
+  await tree("Handbook/Guide.md").click();
+  await loaded("Guide.md", "#handbook");
+  assert.equal(
+    await tree("Handbook/Guide.md").getAttribute("aria-selected"),
+    "true",
+  );
+  assert.equal(await preview.locator("code a").count(), 0);
+  assert.equal(await preview.locator('a[href*="Private"]').count(), 0);
+  assert.equal(await link("Website").getAttribute("target"), "_blank");
+  await link("Here").click();
+  await p.waitForFunction(
+    () => document.querySelector(".filePane:not([hidden])").scrollTop > 0,
+  );
+  assert.equal(await tabs.count(), 1);
+  await link("Next").click();
+  await loaded("Part 2.md", "#details");
+  assert.equal(new URL(p.url()).hash, "#details");
+  assert((await preview.evaluate((el) => el.scrollTop)) > 0);
+  await link("Back").click();
+  await loaded("Guide.md", "#handbook");
+  await link("Route").click();
+  await loaded("Part 2.md", "#part-2");
+  assert.equal(await tabs.count(), 2);
+  await p.goBack();
+  await loaded("Guide.md", "#handbook");
+  await link("Other guide").click();
+  await loaded("Extras/Guide.md", "#second-guide");
+  assert.notEqual(
+    await tab("Guide.md").textContent(),
+    await tab("Extras/Guide.md").textContent(),
+  );
+  await link("Go back").click();
+  await loaded("Guide.md", "#handbook");
+  await link("Remote note").click();
+  await loaded("Extras/Remote note.markdown", "#remote");
+  await tab("Extras/Remote note.markdown").press("Delete");
+  await loaded("Extras/Guide.md", "#second-guide");
+  await tab("Extras/Guide.md").press("Home");
+  await loaded("Guide.md", "#handbook");
+  assert.equal(await tabs.count(), 3);
+  await link("Open Handbook/Part 2.md").click();
+  await loaded("Part 2.md", "#details");
+  await tab("Guide.md").click();
+  await link("Portal").click();
+  await loaded("Map.mmd", ".fileCanvas svg");
+  await link("Open Handbook/Guide.md").click();
+  await loaded("Guide.md", "#handbook");
+  await link("Play").click();
+  await loaded("Tour.kmd", ".walk-all");
+  await link("Open Handbook/Guide.md").click();
+  await loaded("Guide.md", "#handbook");
+  await tab("Tour.kmd").click();
+  await loaded("Tour.kmd", ".walk-all");
+  await preview.locator('button[title="Next step"]').click();
+  const step = await preview.locator(".walk-copy strong").innerText();
+  await preview.locator(".play").click();
+  await tab("Guide.md").click();
+  await tab("Tour.kmd").click();
+  await loaded("Tour.kmd", '.play[title="Play"]');
+  assert.equal(await preview.locator(".walk-copy strong").innerText(), step);
+  await p.click("#editPreview");
+  await p.waitForSelector("#source:visible");
+  assert.match(await p.inputValue("#source"), /walkthrough/);
+  await p.fill("#source", "kermode\nMy -> Draft");
+  await p.click("#files");
+  await loaded("Tour.kmd", ".walk-all");
+  await p.keyboard.press("Control+s");
+  assert.match(
+    fs.readFileSync(path.join(docs, "Tour.kmd"), "utf8"),
+    /walkthrough/,
+  );
+  await p.click("#editPreview");
+  await p.waitForSelector("#source:visible");
+  assert.equal(await p.inputValue("#source"), "kermode\nMy -> Draft");
+  await p.click("#saveFile");
+  await p.waitForFunction(
+    () =>
+      document.querySelector("#fileState").textContent === "Saved on server",
+  );
+  await p.click("#files");
+  await loaded("Tour.kmd", ".fileCanvas img");
+  await preview.locator('[title="Zoom in"]').click();
+  assert(
+    await preview
+      .locator(".fileCanvas")
+      .evaluate((el) => el.scrollWidth > el.clientWidth),
+  );
+  await preview.locator('[title="Fit diagram"]').click();
+  await tab("Guide.md").click();
+  await link("Missing").click();
+  await loaded("Missing.md", ".previewError");
+  fs.writeFileSync(missing, "# Found");
+  await preview.getByRole("button", { name: "Retry" }).click();
+  await loaded("Missing.md", "#found");
+  await p.click('[aria-label="Close Handbook/Missing.md"]');
+  await loaded("Tour.kmd", ".fileCanvas img");
+  const openTabs = await tabs.count();
+  await tab("Part 2.md").click();
+  await tree("Handbook/Extras/Guide.md").waitFor();
+  await p.locator("#fileDivider").press("ArrowRight");
+  await p.click("#editPreview");
+  await p.waitForSelector("#editor:visible");
+  assert.equal(await p.inputValue("#source"), part);
+  await p.fill("#source", "# Updated note");
+  await p.click("#save");
+  await p.waitForSelector("#docTabs .selected:not(.unsaved)");
+  await p.click("#files");
+  await loaded("Part 2.md", "#updated-note");
+  assert.equal(await tabs.count(), openTabs);
+  await tree("Handbook/Extras/Guide.md").waitFor();
+  await p.reload();
+  await loaded("Part 2.md", "#updated-note");
+  assert.equal(await tabs.count(), openTabs);
+  fs.writeFileSync(path.join(docs, "Part 2.md"), "# Changed on disk");
+  await p.click("#reloadPreview");
+  await loaded("Part 2.md", "#changed-on-disk");
+  assert.equal(
+    await p.locator("#fileSidebar").evaluate((el) => el.offsetWidth),
+    310,
+  );
+  await p.click("#toggleFileTree");
+  assert(!(await p.isVisible("#fileSidebar")));
+  await p.click("#revealFile");
+  assert(await tree("Handbook/Part 2.md").isVisible());
+  await tree("Handbook/Part 2.md").click();
+  await p.setViewportSize({ width: 375, height: 812 });
+  await p.click("#toggleFileTree");
+  assert(!(await p.isVisible("#fileWorkspace")));
+  await tree("Handbook/Guide.md").click();
+  await loaded("Guide.md", "#handbook");
+  await link("Next").click();
+  await loaded("Part 2.md", "#changed-on-disk");
+  await p.click("#toggleFileTree");
+  await p.click("#returnPreview");
+  await loaded("Part 2.md", "#changed-on-disk");
+  assert(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  );
+  assert.deepEqual(errors, []);
+  await p.close();
+  console.log(
+    browser.browserType().name(),
+    "workspace tree, linked previews, tab navigation and both editors passed",
+  );
+}
+
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "kermode-"));
   const root = path.join(tmp, "My diagrams");
@@ -103,6 +336,7 @@ const os = require("node:os");
       fs.writeFileSync(file, "\ufeff" + original.replace("\n", "\r\n"));
       const browser = await engine.launch();
       try {
+        await checkWorkspace(browser, url, root);
         const p = await browser.newPage({
           viewport: { width: 1230, height: 800 },
         });
@@ -163,6 +397,9 @@ const os = require("node:os");
         assert.equal(await p.isVisible("#editorPage"), false);
         await p.fill("#fileFilter", "LOGIN");
         await click('.diagramFile:has-text("Login")');
+        await p.waitForSelector(".filePane:visible .fileCanvas img");
+        assert(!(await p.isVisible("#editorPage")));
+        await click("#editPreview");
         await p.waitForSelector("#source:visible");
         assert.equal(p.url(), url + "/editor");
         assert.equal(await text(), original);
@@ -263,6 +500,7 @@ const os = require("node:os");
         assert.equal(fs.readFileSync(copy, "utf8"), original + "\nC -> D");
         await click("#breadcrumbs button:first-child");
         await click('.diagramFile:has-text("Order")');
+        await click("#editPreview");
         await p.waitForSelector("#source:visible");
         assert.match(await text(), /^flowchart LR/);
         await p.fill("#source", "flowchart LR\nC --> Edited");
@@ -314,7 +552,10 @@ const os = require("node:os");
         );
         assert.match(await text(), /New$/);
         await click("#files");
+        if (!(await p.isVisible("#fileSidebar")))
+          await click("#toggleFileTree");
         await click("#breadcrumbs button:first-child");
+        await click("#collapseFolders");
         await click('.directory:has-text("Services")');
         await click("#newDiagram");
         await p.fill("#fileName", engine.name() + "-api");
@@ -327,6 +568,7 @@ const os = require("node:os");
           await text(),
         );
         await click("#files");
+        await click("#toggleFileTree");
         await click("#newMarkdown");
         const name = "Guide & " + engine.name();
         await p.fill("#fileName", name);
@@ -512,8 +754,16 @@ const os = require("node:os");
         await click("#docTabs .selected button:last-child");
         assert.equal(await text(), "Unsaved first tab");
         await click("#files");
+        await p.waitForSelector(".filePane:visible .markdown-body table");
+        await click("#toggleFileTree");
         await p.waitForSelector(".markdownFile");
-        await click('.documentRow:has-text("' + name + '") a');
+        await click('.markdownFile:has-text("' + name + '")');
+        assert(!(await p.isVisible("#editorPage")));
+        assert.equal(
+          await p.getAttribute("#standalonePreview", "href"),
+          preview,
+        );
+        await p.goto(url + preview);
         assert.equal(p.url(), url + preview);
         await p.reload();
         await p.waitForSelector("#content table");

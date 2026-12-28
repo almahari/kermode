@@ -111,6 +111,12 @@ function referenceRows(examples, mermaid) {
     "Pin a declared node by its center. X increases right, Y down. Drag in Preview to update.",
     flow("A -> B\nplace A 120 80\nplace B 380 80"),
   );
+  basic(
+    "File link",
+    'click A "Guide.md"',
+    "Link a declared node to another file in the same project. Follow it in Files.",
+    flow('A -> B\nclick A "Guide.md"'),
+  );
 
   const containers = section("Kermode", "Groups & layers", flow);
   const grouped = examples["Groups and layers"];
@@ -417,6 +423,12 @@ function referenceRows(examples, mermaid) {
   );
   const mStyle = section("Mermaid", "Style & layout", chart);
   mStyle("Direction", "flowchart LR", "Use flowchart or graph with TD, TB, BT, LR or RL.", chart("A --> B"));
+  mStyle(
+    "File link",
+    'click A "Guide.md"',
+    "Open a linked note or diagram in a preview tab in Files.",
+    chart('A --> B\nclick A "Guide.md"'),
+  );
   mStyle("Group", "subgraph Store\n  A --> B\nend", "Group related nodes between subgraph and end.");
   mStyle(
     "Colors",

@@ -28,7 +28,14 @@ The browser keeps local tabs per server address. Opening a local file or templat
 
 ### Browse and save project files
 
-Choose **Files** in the top menu or visit [the Files page](http://127.0.0.1:4317/files) on the default server. **Diagram editor** returns to your draft. Browser Back and Forward navigate folder visits. By default, the Rust and .NET servers both use `diagrams` under the directory where you launched Kermode. The terminal prints the full path at startup. The server creates the folder on first use. To use an existing folder, start the server with `--diagrams-dir`.
+Choose **Files** in the top menu or visit [the Files page](http://127.0.0.1:4317/files). Expand folders on the left or search across the project. Select a document or diagram to open its saved version in a read-only tab on the right. You can play walkthroughs, zoom static diagrams and follow links without changing a draft. **Edit** opens the matching Markdown or diagram editor. Save and choose **Files** to return to the preview.
+
+- Follow a link to open another preview tab. Kermode reuses the tab if the file is already open. Closing a preview leaves the file and editor drafts intact. Preview tabs survive a reload in the same browser tab.
+- Drag the divider to resize the tree. **Show in file tree** locates the current file. On a phone, switch between the tree and preview with the sidebar button and return arrow.
+- Use the arrow keys in the tree. On the tab strip, use Left and Right to switch and Delete to close the focused tab. Browser Back and Forward revisit files and folders.
+- **Reload saved preview** reads the current file again. **Refresh files** also reloads the tree. **Diagram editor** returns to your existing diagram draft.
+
+By default, the Rust and .NET servers both use `diagrams` under the directory where you launched Kermode. The terminal prints the full path at startup. The server creates the folder on first use. To use an existing folder, start the server with `--diagrams-dir`.
 
 ```powershell
 kermode.exe serve --diagrams-dir "D:\Team diagrams"
@@ -38,8 +45,8 @@ kermode.exe serve --diagrams-dir "D:\Team diagrams"
 kermode serve --diagrams-dir "$HOME/Documents/Diagrams"
 ```
 
-- Browse folders, use the path at the top to go back, filter the current folder, or choose **New folder** to create a subfolder. Refresh shows changes made outside Kermode.
-- Open a diagram to edit it in **Code** with live preview. Its file path stays linked to the tab across reloads. A purple dot marks unsaved source edits. Browser drafts are automatic. Writing to disk requires **Save** or Ctrl+S (⌘S on macOS).
+- The path above the tree shows where **New folder**, **New diagram** and **New Markdown** create files and folders. Select a parent in that path to change the destination.
+- Choose **Edit** on a diagram to work in **Code** with live preview. Its file path stays linked to the editor tab across reloads. A purple dot marks unsaved source edits. Browser drafts are automatic. Writing to disk requires **Save** or Ctrl+S (⌘S on macOS) in the editor.
 - Choose **Files → Save as** or Ctrl+Shift+S (⌘⇧S) to save a draft or copy in the folder on screen. The tab then points to the new file. An omitted extension defaults to `.kmd` or `.mmd`. Use Save as to change the filename. Editing the title alone leaves the file path unchanged.
 - Open the arrow beside **Save** in Code. **Revert to saved** restores the source Kermode last opened, reloaded or saved, even when the file has since changed on disk. **Reload from disk** reads the latest contents and updates the version used by the next save. Both ask before replacing unsaved edits. Use **Undo** to recover the previous draft.
 - For files imported through **Open**, reselect the original file when reloading. The browser only has a copy. Use **Save as** to create a server file and reload it directly next time.
@@ -79,9 +86,13 @@ kermode
 
 ### Markdown documentation
 
-Choose **New Markdown** in the current folder, or select a `.md` or `.markdown` file. Edit the source next to a live preview. Use **Save** or Ctrl+S (⌘S on macOS) to write changes. Use **+** to create another Markdown file in this folder, or **Files** to open an existing document in another tab. A purple dot marks unsaved edits. Tabs and drafts are stored in this browser per server address. Closing a tab discards its draft after confirmation and leaves the saved file on disk. **Reload from disk** replaces it with the latest saved copy after confirmation.
+Choose **New Markdown** in the current folder, or select a `.md` or `.markdown` file and choose **Edit**. Edit the source next to a live preview. Use **Save** or Ctrl+S (⌘S on macOS) to write changes. Use **+** to create another Markdown file in this folder. A purple dot marks unsaved edits. Editor tabs and drafts are stored in this browser per server address. Closing an editor tab discards its draft after confirmation and leaves the saved file on disk. **Reload from disk** replaces it with the latest saved copy after confirmation.
 
-Choose **Preview** beside a file or **Copy preview link** in the editor. For example, [preview Docs/Guide.md](http://127.0.0.1:4317/preview?file=Docs%2FGuide.md) opens the saved document without the source pane. Append `#setup` to jump to a heading named Setup. These links require the local server running on the same port with the same project folder.
+Open a saved Markdown preview in a separate browser tab from the preview toolbar or use **Copy preview link** in the editor. For example, [preview Docs/Guide.md](http://127.0.0.1:4317/preview?file=Docs%2FGuide.md) opens the document by itself. [Open Docs/Guide.md in Files](http://127.0.0.1:4317/files?file=Docs%2FGuide.md) includes the tree and tabs. Append `#setup` to jump to a heading named Setup. These links require the local server running on the same port with the same project folder.
+
+In **Files**, link to another document with `[Setup](setup.md#requirements)` or to a diagram with `[Login](../flows/login.kmd)`. Relative paths start at the current file's folder. A leading slash starts at the project root. A heading link such as `[Requirements](#requirements)` stays in the same tab. Website links open in a separate browser tab.
+
+You can also write `[[Setup]]`, `[[Docs/Setup#Requirements|Before you start]]` or `[[flows/login.kmd|Login flow]]`. An omitted extension defaults to `.md`. Files checks the current folder first for a bare name, then looks for a unique match in the project. Use a project path to disambiguate, or start a relative path with `./` or `../`. In a Kermode or Mermaid flowchart, add `click A "Docs/Setup.md"` after defining node A to link it to a file. Open the diagram in **Files** and click the underlined node to follow the link.
 
 Open **Help → Markdown** to search supported features and copy examples. Select multiple lines and choose **Tasks** to turn each into a checkbox, or select tab-separated text and choose **Table**. Use **Alerts** for notes, tips, important messages, warnings and cautions. The **More** menu includes code blocks, Mermaid, saved diagrams, horizontal rules, footnotes, collapsible sections and math.
 
@@ -114,7 +125,7 @@ walkthrough "Request" {
 
 Choose **More → Animated diagram** or add a walkthrough to a flow inside a `kermode` fence. Press **Play** in the editor or the saved preview. Each block has independent playback controls. Use four backticks for the outer fence if a step contains triple-backtick snippets. Mermaid flowcharts support the same walkthroughs with `%% ` before each walkthrough line.
 
-Fenced diagrams without walkthroughs stay static. Image syntax renders existing diagram files as static diagrams. A normal link such as `[Edit login](../flows/login.kmd)` opens the diagram editor. Paths resolve from the Markdown file, with a leading slash for the project root. Local PNG, JPEG, GIF, SVG, WebP and AVIF images can be up to 10 MiB each. Remote HTTP(S) images load directly from their hosts.
+Fenced diagrams without walkthroughs stay static. Image syntax renders existing diagram files as static diagrams. A diagram link opens a preview tab in **Files** and the diagram editor from standalone Markdown pages. Local PNG, JPEG, GIF, SVG, WebP and AVIF images can be up to 10 MiB each. Remote HTTP(S) images load directly from their hosts.
 
 The Markdown dependencies are embedded in `ui/gfm.min.js` and `ui/gfm.min.css`. Only when updating them, run `npm ci && npm run build` in `tools/markdown` and rebuild Kermode.
 
@@ -233,6 +244,7 @@ style revise fill #ffedd5 stroke #ea580c text #9a3412
 | `a -.-> b`, `b ==> c`, `c <-> d` | Dotted, thick and two-way arrows. `<-->` also works for two-way links. |
 | `links #635e71` | Set the default arrow color. The .NET app also accepts `curve rounded` and `radius 16` on separate lines. |
 | `style api fill #ffffff stroke #333333 text #000000` | Override any subset of node colors. The same properties work on declarations and components. |
+| `click api "../Docs/API.md#requests"` | Open a project file from a node in the Files preview. Define the node first. |
 | `place api 200 100` | Pin a node center at X and Y, including negative coordinates. |
 
 Use one instruction per line. IDs begin with an ASCII letter or underscore, then allow letters, digits, underscores and hyphens. Labels are single-line double-quoted strings with JSON escapes. Use `//` for comments and six-digit hex colors. Declare components before using them. Apply `style` and `place` after a node first appears. The Style tab writes those instructions. Reset removes the standalone overrides, preserving the declaration.

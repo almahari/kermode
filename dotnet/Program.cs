@@ -242,7 +242,9 @@ internal static class Program
                 }
                 ctx.Response.Headers.CacheControl = "no-store";
                 ctx.Response.Headers.XContentTypeOptions = "nosniff";
-                var images = ctx.Request.Path.Value is "/markdown" or "/preview" ? "https: http:" : "";
+                var images = ctx.Request.Path.Value is "/" or "/editor" or "/files" or "/markdown" or "/preview"
+                    ? "https: http:"
+                    : "";
                 ctx.Response.Headers.ContentSecurityPolicy =
                     $"default-src 'self'; img-src {images} 'self' blob: data:; media-src data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'";
                 try
@@ -283,6 +285,8 @@ internal static class Program
                 "arrows",
                 "studio",
                 "files",
+                "workspace",
+                "reader",
                 "markdown",
                 "gfm.min",
                 "placement",
@@ -292,7 +296,7 @@ internal static class Program
         )
         {
             Asset($"/{name}.js", name + ".js", "text/javascript; charset=utf-8");
-            if (name is "app" or "help" or "player" or "studio" or "files" or "markdown" or "gfm.min")
+            if (name is "app" or "help" or "player" or "studio" or "files" or "reader" or "markdown" or "gfm.min")
                 Asset($"/{name}.css", name + ".css", "text/css");
         }
         app.MapPost(

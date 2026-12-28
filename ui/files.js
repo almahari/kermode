@@ -16,25 +16,21 @@ async function requestFile(action, path, fields = {}) {
 function setupFiles(studio) {
   const panel = $("fileBrowser"),
     rows = $("fileEntries"),
-    crumbs = $("breadcrumbs"),
-    filter = $("fileFilter"),
     form = $("fileForm"),
     input = $("fileName"),
     message = $("fileError");
   let folder = "",
-    entries = [],
     requestId = 0,
     visitedEditor = false,
     busy = false;
   const join = (name) => (folder ? folder + "/" + name : name);
-  const parent = (path) => path.split("/").slice(0, -1).join("/");
-  const ext = /\.(kmd|kermode|mmd|mermaid)$/i;
-  const markdown = /\.(md|markdown)$/i;
-  const glyph = (name) => "<i>" + icon(name) + "</i>";
+  const tree = setupFileTree(browse, previewFile);
+  const previews = setupPreviews(previewFile, edit);
+  const sidebar = setupSidebar(previews.pause);
   function error(text = "") {
     message.textContent = text;
     message.hidden = !text;
-    if (text && panel.hidden) toast(text);
+    if (text && (panel.hidden || $("fileSidebar").hidden)) toast(text);
   }
   function status(doc) {
     const { file, name, source } = doc;
@@ -63,164 +59,104 @@ function setupFiles(studio) {
       " (Ctrl / ⌘ S)";
     $("saveFile").classList.toggle("pendingSave", !!dirty);
   }
-  function breadcrumbs() {
-    crumbs.replaceChildren();
-    let path = "";
-    for (const name of ["Files", ...(folder ? folder.split("/") : [])]) {
-      if (crumbs.childElementCount) {
-        crumbs.append("›");
-        path = path ? path + "/" + name : name;
-      }
-      const to = path;
-      const b = document.createElement("button");
-      b.textContent = name;
-      b.title = name;
-      if (to === folder) b.setAttribute("aria-current", "page");
-      b.onclick = () => browse(to);
-      crumbs.append(b);
-    }
-    crumbs.scrollLeft = crumbs.scrollWidth;
-  }
-  function draw() {
-    rows.replaceChildren();
-    const q = filter.value.trim().toLowerCase();
-    for (const entry of entries) {
-      if (!entry.name.toLowerCase().includes(q)) continue;
-      const path = join(entry.name);
-      const row = document.createElement("button");
-      const doc = !entry.folder && markdown.test(path);
-      row.className = entry.folder
-        ? "directory"
-        : doc
-          ? "markdownFile"
-          : "diagramFile";
-      row.innerHTML = glyph(entry.folder ? "folder" : doc ? "page" : "layers");
-      row.title = path;
-      const title = document.createElement("span");
-      title.textContent = entry.name;
-      const tag = document.createElement("small");
-      tag.textContent = entry.folder
-        ? "Folder"
-        : doc
-          ? "Markdown"
-          : /\.k(md|ermode)$/i.test(entry.name)
-            ? "Kermode"
-            : "Mermaid";
-      if (!studio.active().file?.local && path === studio.active().file?.path)
-        row.setAttribute("aria-current", "true");
-      row.append(title, tag);
-      row.insertAdjacentHTML("beforeend", glyph("next"));
-      if (doc) {
-        const query = "?file=" + encodeURIComponent(path);
-        row.onclick = () => location.assign("/markdown" + query);
-        const group = document.createElement("div");
-        group.className = "documentRow";
-        const preview = document.createElement("a");
-        preview.href = "/preview" + query;
-        preview.title = "Preview " + path;
-        preview.setAttribute("aria-label", preview.title);
-        preview.innerHTML = glyph("eye") + "<span>Preview</span>";
-        group.append(row, preview);
-        rows.append(group);
-      } else {
-        row.onclick = () => (entry.folder ? browse(path) : open(path));
-        rows.append(row);
-      }
-    }
-    if (!rows.childElementCount) {
-      const empty = document.createElement("div");
-      empty.className = "emptyFolder";
-      if (q) empty.innerHTML = glyph("find");
-      else {
-        const bear = document.createElement("img");
-        bear.src = "/bear.png";
-        bear.alt = "";
-        const title = document.createElement("strong");
-        title.textContent = "This folder is empty";
-        empty.append(bear, title);
-      }
-      const note = document.createElement("p");
-      note.textContent = q
-        ? "No matching files or folders."
-        : "Create a diagram, Markdown document or folder to get started.";
-      empty.append(note);
-      rows.append(empty);
-    }
-  }
-  async function list(path) {
-    const id = ++requestId;
-    error();
-    folder = path;
-    breadcrumbs();
-    filter.value = "";
-    entries = [];
-    rows.textContent = "Loading…";
-    try {
-      const result = await requestFile("list", path);
-      if (id !== requestId) return;
-      entries = result.entries.sort(
-        (a, b) =>
-          Number(b.folder) - Number(a.folder) ||
-          a.name.localeCompare(b.name, undefined, { numeric: true }),
-      );
-      breadcrumbs();
-      draw();
-    } catch (e) {
-      if (id === requestId) {
-        rows.replaceChildren();
-        error(e.message);
-      }
-    }
-  }
-  // The file browser and diagram editor share the editor session so a folder visit preserves undo,
-  // caret position, the active tool and drafts that only exist in memory.
+  // Files and the diagram editor share a page so undo, drafts and the current
+  // tool survive navigation. The URL identifies the saved preview and folder.
   function route() {
     const files = location.pathname !== "/editor";
-    if (!files) visitedEditor = true;
-    panel.querySelector(".fileActions").hidden = !visitedEditor;
     const entering = files && panel.hidden;
+    const params = new URLSearchParams(location.search);
+    const path = params.get("file") || "";
+    ++requestId;
     panel.hidden = !files;
     $("editorPage").hidden = files;
     $("backToEditor").hidden = !files;
     document.body.classList.toggle("browsing", files);
-    document.title = files ? "Files • Kermode" : "Kermode • Diagram editor";
     if (!files) {
-      ++requestId;
+      visitedEditor = true;
+      previews.pause();
       $("files").removeAttribute("aria-current");
+      document.title = "Kermode • Diagram editor";
       layout();
       sync();
-      const path = new URLSearchParams(location.search).get("file");
-      if (path && ext.test(path)) {
+      if (isDiagram(path)) {
         history.replaceState(null, "", "/editor");
-        open(path);
+        edit(path);
       }
       return;
     }
     $("files").setAttribute("aria-current", "page");
+    panel.querySelector(".fileActions").hidden = !visitedEditor;
     player?.pause();
-    if (entering) {
-      form.hidden = true;
-      $("filesHeading").focus({ preventScroll: true });
-      panel.scrollTop = 0;
-    }
+    error();
     status(studio.active());
-    let path = "";
-    try {
-      path = decodeURIComponent(location.hash.slice(1));
-    } catch {}
-    list(path);
+    const file = isNote(path) || isDiagram(path) ? path : "";
+    if (entering || file !== previews.path()) form.hidden = true;
+    const reveal =
+      entering || file !== previews.path() || !params.has("folder");
+    if (file) {
+      folder = params.get("folder") ?? fileParent(file);
+      if (reveal) sidebar.showFile();
+    } else {
+      folder = "";
+      try {
+        folder = decodeURIComponent(location.hash.slice(1));
+      } catch {}
+      sidebar.showTree();
+    }
+    if (!form.hidden) updatePrompt();
+    document.title = file
+      ? fileName(file) + " • Files • Kermode"
+      : "Files • Kermode";
+    previews.show(file, file ? location.hash : "", entering);
+    tree.show(folder, file, entering, reveal);
+    if (entering && !$("fileSidebar").hidden)
+      $("filesHeading").focus({ preventScroll: true });
   }
-  function navigate(url) {
-    if (url !== location.pathname + location.search + location.hash)
-      history.pushState(null, "", url);
+  function navigate(url, replace = false) {
+    if (url !== location.pathname + location.search + location.hash) {
+      if (replace) history.replaceState(null, "", url);
+      else history.pushState(null, "", url);
+    }
     route();
   }
   function browse(path) {
-    navigate("/files" + (path ? "#" + encodeURIComponent(path) : ""));
+    const file = previews.path();
+    if (file) {
+      navigate(
+        "/files?file=" +
+          encodeURIComponent(file) +
+          "&folder=" +
+          encodeURIComponent(path),
+      );
+    } else {
+      navigate("/files" + (path ? "#" + encodeURIComponent(path) : ""));
+    }
+  }
+  async function previewFile(
+    path,
+    hash = "",
+    { replace = false, wiki = false } = {},
+  ) {
+    if (wiki) {
+      const id = ++requestId;
+      path = await tree.resolveWiki(path);
+      if (id !== requestId || path === undefined) return;
+      if (path === null) {
+        sidebar.showTree();
+        $("fileFilter").focus();
+        return;
+      }
+    }
+    navigate(
+      path ? "/files?file=" + encodeURIComponent(path) + hash : "/files",
+      replace,
+    );
   }
   function showFiles() {
     const file = studio.active().file;
-    browse(file && !file.local ? parent(file.path) : folder);
+    if (file && !file.local) previewFile(file.path);
+    else if (previews.path()) previewFile(previews.path());
+    else browse(folder);
   }
   for (const link of [$("files"), $("backToEditor")]) {
     link.onclick = (e) => {
@@ -229,12 +165,22 @@ function setupFiles(studio) {
       e.preventDefault();
       if (link.id === "backToEditor") navigate("/editor");
       else if (panel.hidden) showFiles();
-      else browse("");
+      else sidebar.showTree();
     };
   }
+  $("revealFile").onclick = () => {
+    const file = previews.path();
+    previewFile(file);
+    sidebar.showTree();
+    tree.show(folder, file, false, true);
+    rows.querySelector('[aria-current="true"]')?.focus();
+  };
   window.addEventListener("popstate", route);
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted && !panel.hidden) list(folder);
+    if (event.persisted && !panel.hidden) {
+      tree.show(folder, previews.path(), true);
+      previews.refresh();
+    }
   });
   function editDiagram(path, data) {
     if (!studio.openFile(path, data)) return;
@@ -242,8 +188,12 @@ function setupFiles(studio) {
     navigate("/editor");
     source.focus();
   }
-  async function open(path) {
+  async function edit(path) {
     if (busy) return;
+    if (isNote(path)) {
+      location.assign("/markdown?file=" + encodeURIComponent(path));
+      return;
+    }
     const id = ++requestId;
     error();
     try {
@@ -253,10 +203,15 @@ function setupFiles(studio) {
       if (id === requestId) error(e.message);
     }
   }
+  function updatePrompt() {
+    $("filePrompt").textContent =
+      input.placeholder + (folder ? " in " + folder : "");
+  }
   function promptName(action) {
     const createFolder = action === "mkdir";
     const doc = action === "markdown";
     error();
+    sidebar.showTree();
     form.hidden = false;
     form.dataset.action = action;
     input.placeholder = createFolder
@@ -265,10 +220,11 @@ function setupFiles(studio) {
         ? "Markdown filename"
         : "Diagram filename";
     input.setAttribute("aria-label", input.placeholder);
+    updatePrompt();
     const { file, name } = studio.active();
     const suffix = isNative() ? ".kmd" : ".mmd";
     const suggestion =
-      (file && ext.test(file.path) && file.path.split("/").pop()) ||
+      (file && isDiagram(file.path) && file.path.split("/").pop()) ||
       (name || "Untitled").replace(/[\\/:*?"<>|]/g, "-");
     input.value = doc
       ? "Untitled.md"
@@ -276,7 +232,7 @@ function setupFiles(studio) {
         ? "Untitled.kmd"
         : createFolder
           ? ""
-          : suggestion + (ext.test(suggestion) ? "" : suffix);
+          : suggestion + (isDiagram(suggestion) ? "" : suffix);
     $("fileSubmit").textContent = action !== "save" ? "Create" : "Save here";
     input.focus();
     input.setSelectionRange(0, Math.max(0, input.value.lastIndexOf(".")));
@@ -294,6 +250,7 @@ function setupFiles(studio) {
     try {
       if (action === "mkdir") {
         await requestFile("mkdir", path);
+        tree.invalidate(fileParent(path));
         form.hidden = true;
         if (id === requestId && !panel.hidden) browse(path);
       } else if (action === "markdown" || action === "diagram") {
@@ -316,17 +273,26 @@ function setupFiles(studio) {
         });
         doc.file = { path, version: result.version, saved: text };
         if (!version) {
-          doc.name = path.split("/").pop().replace(ext, "");
+          doc.name = path
+            .split("/")
+            .pop()
+            .replace(/\.[^.]+$/, "");
           if (doc === studio.active()) $("name").value = doc.name;
         }
         save();
         toast("Saved " + path);
         form.hidden = true;
-        if (!panel.hidden) await list(folder);
+        tree.invalidate(fileParent(path));
+        if (!panel.hidden) {
+          const current = previews.path() === path;
+          previewFile(path);
+          if (current) previews.refresh();
+        }
       }
     } catch (e) {
       if (panel.hidden && doc === studio.active()) {
-        browse(parent(path));
+        browse(fileParent(path));
+        sidebar.showTree();
       }
       error(e.message);
     } finally {
@@ -438,8 +404,13 @@ function setupFiles(studio) {
   $("newFolder").onclick = () => promptName("mkdir");
   $("newDiagram").onclick = () => promptName("diagram");
   $("newMarkdown").onclick = () => promptName("markdown");
-  $("refreshFiles").onclick = () => list(folder);
-  filter.oninput = draw;
+  $("welcomeDiagram").onclick = $("newDiagram").onclick;
+  $("welcomeMarkdown").onclick = $("newMarkdown").onclick;
+  $("refreshFiles").onclick = () => {
+    error();
+    tree.show(folder, previews.path(), true);
+    previews.refresh();
+  };
   $("fileCancel").onclick = () => {
     form.hidden = true;
     error();
@@ -450,11 +421,11 @@ function setupFiles(studio) {
     const action = form.dataset.action;
     if (!name || /[\\/]/.test(name))
       return error("Enter a single name inside the selected folder.");
-    if (action === "markdown" && !markdown.test(name)) {
+    if (action === "markdown" && !isNote(name)) {
       if (/\.[^.]+$/.test(name)) return error("Use .md or .markdown");
       name += ".md";
     }
-    if ((action === "diagram" || action === "save") && !ext.test(name)) {
+    if ((action === "diagram" || action === "save") && !isDiagram(name)) {
       if (/\.[^.]+$/.test(name))
         return error("Use .kmd, .kermode, .mmd or .mermaid");
       name += action === "diagram" || isNative() ? ".kmd" : ".mmd";
@@ -468,7 +439,10 @@ function setupFiles(studio) {
       !document.querySelector("dialog[open]")
     ) {
       e.preventDefault();
-      if (!e.repeat) saveCurrent(e.shiftKey);
+      if (e.repeat) return;
+      if (panel.hidden) saveCurrent(e.shiftKey);
+      else if (previews.path())
+        toast("Read-only preview. Choose Edit to make changes.");
     }
     if (!panel.hidden && e.key === "Escape" && !form.hidden)
       $("fileCancel").click();

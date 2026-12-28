@@ -1,6 +1,7 @@
-function passiveSvg(markup) {
+function passiveSvg(markup, makeLink) {
   const ns = "http://www.w3.org/2000/svg";
-  // Only import passive geometry and text, never scripts, links or CSS from the diagram.
+  // Only import passive geometry and text. A reader may supply its own
+  // validated file links. Never copy link attributes or event handlers.
   const allowed = new Set(
     "svg g rect path polygon polyline line circle ellipse text tspan defs marker clipPath title desc".split(
       " ",
@@ -13,6 +14,11 @@ function passiveSvg(markup) {
   );
   function clone(n) {
     if (n.nodeType === 3) return document.createTextNode(n.data);
+    if (n.localName === "a") {
+      const group = makeLink?.(n) || document.createElementNS(ns, "g");
+      for (const child of n.childNodes) group.append(clone(child));
+      return group;
+    }
     if (!allowed.has(n.localName)) return document.createTextNode("");
     const el = document.createElementNS(ns, n.localName);
     for (const a of n.attributes)
@@ -21,7 +27,9 @@ function passiveSvg(markup) {
         (!/url\s*\(/i.test(a.value) || /^url\(#[\w-]+\)$/.test(a.value))
       )
         el.setAttribute(a.name, a.value);
-    for (const child of n.childNodes) el.append(clone(child));
+    const link = n.localName === "g" && makeLink?.(n);
+    if (link) el.append(link);
+    for (const child of n.childNodes) (link || el).append(clone(child));
     return el;
   }
   return clone(
@@ -39,7 +47,7 @@ function addPlayerText(parent, tag, text, cls = "") {
 
 // Shared by the editor, guide and standalone HTML. Time is always absolute.
 // Re-evaluating visibility and active actions makes backwards seeks deterministic.
-function createPlayer(root, data, initial = 0, onChange = () => {}) {
+function createPlayer(root, data, initial = 0, onChange = () => {}, makeLink) {
   root.innerHTML = `<div class="stage"></div>
     <div class="walk-panel">
       <div class="walk-header">
@@ -81,7 +89,7 @@ function createPlayer(root, data, initial = 0, onChange = () => {}) {
   data.tours.forEach((t, i) => scenario.add(new Option(t.name, i)));
   stage.style.backgroundColor = data.background || "";
   const ns = "http://www.w3.org/2000/svg";
-  const svg = passiveSvg(data.svg);
+  const svg = passiveSvg(data.svg, makeLink);
   stage.append(svg);
   const original = svg.getAttribute("viewBox"),
     box = original.split(/\s+/).map(Number);

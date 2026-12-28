@@ -24,156 +24,13 @@
   background: #f2efff;
 }
 #backToEditor {
-  color: white;
-  background: var(--purple);
-  padding-inline: 15px;
+  color: #5731ce;
+  background: white;
+  border: 1px solid #dcd5f8;
+  padding: 8px 15px;
 }
 #backToEditor:hover {
-  background: #5731ce;
-}
-.filePage {
-  max-width: 960px;
-  margin: auto;
-}
-.fileHeading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 24px;
-}
-.fileHeading h1 {
-  font-size: clamp(23px, 3vw, 30px);
-  letter-spacing: -0.035em;
-  font-weight: 660;
-  outline: none;
-  margin: 0;
-}
-#fileBrowser #newFolder,
-#fileBrowser #saveAs {
-  font-weight: 550;
-  background: white;
-  border: 1px solid #dedcec;
-  padding-inline: 13px;
-  height: 36px;
-}
-#fileBrowser #newFolder:hover,
-#fileBrowser #saveAs:hover {
-  color: var(--purple);
-  border-color: #ae99ff;
-}
-.fileActions > i {
-  width: 38px;
-  height: 38px;
-  background: #e6deff;
-  color: var(--purple);
-  padding: 8px;
-  border-radius: 9px;
-  margin-right: 6px;
-}
-.fileList {
-  margin-top: 22px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: white;
-  box-shadow: 0 2px 6px #20184d05;
-}
-#fileBrowser .fileActions strong {
-  font-size: 15px;
-  font-weight: 580;
-}
-#fileBrowser #saveCurrent {
-  height: 36px;
-  padding-inline: 18px;
-}
-#fileError {
-  margin: 12px 18px;
-}
-#fileBrowser .fileFilter {
-  background: #f9f9fc;
-}
-#fileBrowser .fileFilter input {
-  width: 208px;
-}
-#fileEntries button i:first-child {
-  padding: 7px;
-  background: #f1f2f7;
-  border-radius: 8px;
-  width: 33px;
-  height: 33px;
-}
-#fileEntries .directory i:first-child {
-  background: #f1edff;
-}
-#fileEntries button i:last-child {
-  color: #a7a9bb;
-  width: 15px;
-}
-#fileEntries button span {
-  font-size: 14px;
-}
-#fileEntries .emptyFolder strong {
-  display: block;
-  font-size: 16px;
-  color: #332f44;
-  margin-top: 12px;
-}
-.emptyFolder img {
-  width: 92px;
-  height: 92px;
-  object-fit: contain;
-}
-.emptyFolder p {
-  margin: 6px auto;
-}
-#fileBrowser {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  background: #f8f8fc;
-  padding: clamp(24px, 4vw, 58px) 24px;
-}
-#fileBrowser button {
-  height: 32px;
-  font-size: 13px;
-  padding: 0 9px;
-}
-.fileActions,
-.fileTools,
-#fileForm,
-.fileFilter,
-#breadcrumbs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.fileActions {
-  border: 1px solid #e3dcfc;
-  background: #f2efff;
-  border-radius: 12px;
-  padding: 16px 20px;
-}
-.fileDetails {
-  min-width: 0;
-  flex: 1;
-}
-.fileDetails small {
-  display: block;
-  color: #6d6289;
-  font-size: 12px;
-  margin-bottom: 4px;
-}
-.fileDetails strong,
-#breadcrumbs button,
-#fileEntries button span {
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.fileDetails strong {
-  font-weight: 600;
-  font-size: 13px;
+  background: #f4f1ff;
 }
 #saveAs,
 #docBar #saveFile.pendingSave {
@@ -190,105 +47,6 @@
   margin-right: 6px;
   vertical-align: 2px;
 }
-.fileTools {
-  padding: 16px 18px;
-  gap: 8px;
-  border-bottom: 1px solid var(--border);
-}
-#breadcrumbs {
-  overflow: auto;
-  scrollbar-width: thin;
-  flex: 1;
-  color: #9491aa;
-  gap: 2px;
-}
-#fileBrowser #breadcrumbs button {
-  max-width: 190px;
-  flex: none;
-  padding-inline: 6px;
-  color: var(--purple);
-}
-#fileBrowser #breadcrumbs button[aria-current] {
-  font-weight: 600;
-  color: #282639;
-}
-#fileForm {
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-}
-#fileForm input,
-.fileFilter input {
-  flex: 1;
-  font-size: 13px;
-}
-.fileFilter {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0 10px;
-  color: #79798e;
-}
-.fileFilter:focus-within {
-  border-color: var(--purple);
-}
-.fileFilter input {
-  border: 0;
-  outline: 0;
-  background: none;
-  padding-inline: 0;
-  color: #232131;
-}
-#fileError {
-  font-size: 13px;
-  color: #af3048;
-  background: #fff2f4;
-  padding: 10px;
-  border-radius: 8px;
-  overflow-wrap: anywhere;
-}
-#fileEntries {
-  padding: 10px 12px;
-}
-#fileEntries button {
-  width: 100%;
-  height: 54px;
-  gap: 11px;
-  font-weight: 500;
-}
-#fileEntries button[aria-current] {
-  background: #f2efff;
-  color: var(--purple);
-}
-#fileEntries button span {
-  text-align: left;
-  flex: 1;
-}
-#fileEntries i {
-  color: #817d99;
-}
-#fileEntries .directory i,
-#fileEntries .emptyFolder i {
-  color: #7959e5;
-}
-#fileEntries .directory i svg {
-  fill: #eeeaff;
-}
-#fileEntries small {
-  font-size: 12px;
-  color: #74748c;
-}
-.emptyFolder {
-  max-width: 280px;
-  text-align: center;
-  color: #73738a;
-  font-size: 13px;
-  margin: clamp(28px, 6vh, 64px) auto;
-  line-height: 1.5;
-}
-.emptyFolder i {
-  width: 32px;
-  height: 32px;
-}
-
 @container (max-width:475px) {
   #saveFile span {
     display: none;
@@ -332,48 +90,6 @@
     padding-inline: 10px;
   }
 }
-@media (max-width: 650px) {
-  #fileBrowser {
-    padding: 22px 12px;
-  }
-  .fileHeading {
-    margin-bottom: 16px;
-  }
-  .fileActions {
-    padding: 12px;
-  }
-  .fileActions > i {
-    display: none;
-  }
-  .fileTools {
-    flex-wrap: wrap;
-    padding: 12px 10px;
-  }
-  .fileList {
-    margin-top: 16px;
-  }
-  .fileFilter {
-    order: 1;
-    flex-basis: 100%;
-  }
-  #fileBrowser .fileFilter input {
-    width: 100%;
-  }
-  #fileBrowser #saveCurrent,
-  #fileBrowser #saveAs,
-  #fileBrowser #newFolder {
-    padding-inline: 9px;
-  }
-  #fileBrowser .fileActions strong {
-    font-size: 13px;
-  }
-  #fileEntries {
-    padding: 6px;
-  }
-  #fileForm {
-    padding: 12px 10px;
-  }
-}
 @media (max-width: 450px) {
   header {
     padding-inline: 7px;
@@ -389,20 +105,6 @@
     display: none;
   }
 }
-@media (max-width: 370px) {
-  .fileActions {
-    flex-wrap: wrap;
-  }
-  .fileDetails {
-    flex-basis: 100%;
-    margin-bottom: 5px;
-  }
-  #editorActions #export {
-    font-size: 0;
-    gap: 0;
-  }
-}
-
 #saveGroup {
   display: flex;
   align-items: center;
@@ -453,64 +155,507 @@
     width: min(216px, calc(100cqw - 52px));
   }
 }
-.fileHeading {
-  flex-wrap: wrap;
+
+/* The project tree, tab strip and preview scroll independently. */
+.browsing header {
+  height: 60px;
+  flex: none;
+  padding-inline: 18px;
 }
-.fileHeading h1 {
-  margin-right: auto;
+.browsing .brand svg {
+  width: 30px;
 }
-#fileBrowser #newDiagram,
-#fileBrowser #newMarkdown {
-  height: 36px;
-  padding-inline: 13px;
-  font-weight: 550;
-}
-#newMarkdown {
-  border: 1px solid #cfc2fb;
-  background: white;
-  color: var(--purple);
-}
-.documentRow,
-.documentRow a {
+#fileBrowser {
+  --surface: #f6f6fa;
+  --selected: #e9e4fd;
+  --accent: #5833be;
+  --secondary: #67667b;
   display: flex;
-  align-items: center;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: white;
+  color: #2d2b40;
+}
+#fileBrowser :is(button, a) {
+  height: 32px;
+  padding-inline: 8px;
+  font-size: 13px;
+  border-radius: 6px;
   gap: 6px;
 }
-.documentRow button {
+#fileBrowser :focus-visible:not(h1) {
+  outline: 2px solid #8261ea;
+  outline-offset: -2px;
+}
+#fileBrowser i {
+  width: 16px;
+  height: 16px;
+}
+#fileBrowser button:not(.primary):hover:enabled,
+#fileBrowser a:hover {
+  background: #e9e9f1;
+  color: #322c4c;
+}
+#fileBrowser button:active:enabled {
+  filter: brightness(0.94);
+}
+#fileSidebar,
+#fileWorkspace {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   min-width: 0;
 }
-.documentRow a {
-  color: var(--purple);
-  text-decoration: none;
-  padding: 8px;
+#fileSidebar {
+  flex: 0 0 min(var(--tree-width, 290px), 48vw);
+  background: var(--surface);
+  overflow: auto;
+}
+#fileDivider {
+  position: relative;
+  flex: 0 0 1px;
+  background: var(--border);
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 2;
+}
+#fileDivider::after {
+  content: "";
+  position: absolute;
+  inset: 0 -4px;
+}
+#fileDivider:is(:hover, :focus-visible, :active) {
+  background: var(--purple);
+  box-shadow: 0 0 0 1px var(--purple);
+}
+.fileHeading,
+.fileTools,
+#breadcrumbs,
+.fileFilter,
+.fileActions,
+.previewStrip,
+#previewTabs,
+.previewTab,
+#previewTools,
+#standalonePreview {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.fileHeading {
+  min-height: 48px;
+  padding: 4px 10px 4px 18px;
+  gap: 2px;
+}
+.fileHeading h1 {
+  margin: 0 auto 0 0;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.3px;
+  outline: none;
+}
+#fileBrowser .fileHeading button i {
+  width: 18px;
+  height: 18px;
+}
+.fileFilter {
+  margin: 4px 12px 6px;
+  padding-inline: 10px;
+  gap: 7px;
+  border: 1px solid #dddde8;
+  background: white;
   border-radius: 8px;
+  color: var(--secondary);
+}
+.fileFilter:focus-within {
+  border-color: #8767eb;
+  box-shadow: 0 0 0 2px var(--selected);
+}
+#fileFilter {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 0;
   font-size: 13px;
-  font-weight: 500;
+  color: #282635;
+  background: none;
+  border: 0;
 }
-.documentRow a:hover {
-  background: #f2efff;
+#fileBrowser #fileFilter:focus-visible {
+  outline: none;
 }
-#fileEntries .markdownFile i:first-child {
-  background: #e4f5ef;
-  color: #137c68;
+.fileTools {
+  padding-inline: 10px;
+  gap: 1px;
 }
-#fileEntries .diagramFile i:first-child {
-  background: #eaf1ff;
-  color: #3b69bd;
+#breadcrumbs {
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+  color: #858096;
 }
-@media (max-width: 650px) {
-  .fileHeading h1 {
-    flex-basis: 100%;
+#fileBrowser #breadcrumbs button {
+  flex: none;
+  display: block;
+  color: var(--secondary);
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-inline: 6px;
+}
+#fileBrowser #breadcrumbs button[aria-current] {
+  font-weight: 600;
+  color: #3b384d;
+}
+#fileForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 4px;
+  padding: 11px 12px;
+  border-block: 1px solid var(--border);
+  background: white;
+}
+#filePrompt {
+  grid-column: 1 / -1;
+  font-weight: 600;
+  font-size: 13px;
+  margin-bottom: 3px;
+  overflow-wrap: anywhere;
+}
+#fileName {
+  padding: 6px;
+  font-size: 13px;
+}
+#fileError,
+.treeNotice,
+.fileActions,
+#treeStatus:not(:empty) {
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  padding: 8px 14px;
+  color: var(--secondary);
+}
+#fileError,
+.treeError {
+  background: #fff1f2;
+  color: #a02c47;
+  margin: 4px 10px;
+  border-radius: 7px;
+}
+#fileEntries {
+  flex: 1 0 96px;
+  overflow: auto;
+  padding: 4px 8px 14px;
+  scrollbar-width: thin;
+  scroll-padding-block: 6px;
+}
+#fileBrowser #fileEntries button {
+  position: relative;
+  width: 100%;
+  min-width: max(120px, calc(var(--depth) * 16px + 110px));
+  padding-left: calc(8px + var(--depth) * 16px);
+  gap: 7px;
+  justify-content: flex-start;
+  font-size: 14px;
+  font-weight: 450;
+  text-align: left;
+  color: #454357;
+}
+#fileEntries button::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 14px;
+  width: calc(var(--depth) * 16px);
+  background: repeating-linear-gradient(
+    to right,
+    #dedde9 0 1px,
+    transparent 1px 16px
+  );
+  pointer-events: none;
+}
+#fileEntries button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#fileBrowser #fileEntries i.chevron {
+  width: 13px;
+  height: 13px;
+  margin-right: -4px;
+  color: var(--secondary);
+}
+#fileEntries .directory[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+#fileEntries :is(.markdownFile, .diagramFile) i {
+  margin-left: 16px;
+}
+#fileEntries .diagramFile i {
+  color: #7153c7;
+}
+#fileEntries .markdownFile i {
+  color: #437095;
+}
+#fileEntries .directory i {
+  color: #78758a;
+}
+#fileBrowser #fileEntries .currentFolder {
+  font-weight: 600;
+}
+#fileBrowser #fileEntries button[aria-selected="true"] {
+  background: var(--selected);
+  color: var(--accent);
+  font-weight: 600;
+}
+#fileEntries .treeNotice {
+  padding-left: calc(16px + var(--depth) * 16px);
+}
+.fileActions {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: #efedf9;
+  border-top: 1px solid #e3def6;
+}
+.fileDetails {
+  display: flex;
+  justify-content: space-between;
+  flex-basis: 100%;
+  font-size: 12px;
+}
+.fileDetails small {
+  font-size: inherit;
+}
+#fileLocation {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  direction: rtl;
+  text-align: left;
+  color: #39354e;
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#fileWorkspace {
+  flex: 1;
+}
+.previewStrip {
+  padding: 6px 8px 0;
+  background: var(--surface);
+  gap: 8px;
+  box-shadow: inset 0 -1px var(--border);
+}
+#toggleFileTree {
+  margin-bottom: 6px;
+}
+#previewTabs {
+  min-width: 0;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 3px;
+}
+.previewTab {
+  flex: 0 0 auto;
+  height: 42px;
+  padding: 0 5px 0 2px;
+  border-radius: 9px 9px 0 0;
+  border: 1px solid transparent;
+}
+.previewTab:has([aria-selected="true"]) {
+  background: white;
+  border-color: var(--border);
+  border-bottom-color: white;
+}
+#fileBrowser .previewTab [role="tab"] {
+  max-width: min(208px, 48vw);
+  color: var(--secondary);
+}
+#fileBrowser .previewTab [role="tab"] span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#fileBrowser .previewTab [aria-selected="true"] {
+  font-weight: 600;
+  color: #312d42;
+}
+#fileBrowser .previewTab [aria-selected="true"] i {
+  color: var(--purple);
+}
+#fileBrowser .previewTab button:last-child {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: #757288;
+}
+#fileBrowser .previewTab button:last-child i {
+  width: 14px;
+  height: 14px;
+}
+#previewTools {
+  min-height: 50px;
+  padding: 6px 16px;
+  gap: 4px;
+  border-bottom: 1px solid #efeff5;
+}
+#standalonePreview {
+  color: #48465c;
+}
+#previewPath {
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  color: var(--secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#fileBrowser #editPreview {
+  margin-left: 6px;
+  padding-inline: 14px;
+}
+#previewPanes {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.filePane,
+#previewWelcome {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#previewWelcome,
+.previewError {
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  align-items: center;
+  text-align: center;
+}
+#previewWelcome img {
+  object-fit: contain;
+  margin: auto 0 18px;
+}
+#previewWelcome h2 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: -0.5px;
+  font-weight: 620;
+}
+#previewWelcome p,
+.previewError p {
+  margin: 7px 0 20px;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+#previewWelcome > div {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: auto;
+}
+#fileBrowser :is(#previewWelcome, .previewError) button {
+  height: 36px;
+  border: 1px solid #dcd9eb;
+  font-weight: 550;
+  padding-inline: 12px;
+}
+#fileBrowser #welcomeDiagram i {
+  color: var(--purple);
+}
+#fileBrowser #welcomeMarkdown i {
+  color: #437095;
+}
+.previewBody,
+.fileWalkthrough,
+.fileCanvas {
+  height: 100%;
+}
+.fileWalkthrough {
+  --walkthrough-height: max(100%, 360px);
+}
+.fileCanvas {
+  background: radial-gradient(#d9dce9 0.85px, transparent 1px) 0 0/20px 20px;
+  overflow: auto;
+}
+.fileCanvas > * {
+  display: block;
+  object-fit: contain;
+  padding: 26px 22px 66px;
+}
+.fileZoom {
+  display: flex;
+  padding: 4px;
+  border: 1px solid var(--border);
+  background: white;
+  border-radius: 9px;
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  box-shadow: 0 3px 10px #20184d0a;
+}
+.previewError {
+  margin-block: 12vh;
+}
+@media (max-width: 720px) {
+  #fileSidebar {
+    flex: 1;
   }
-  .fileHeading {
-    gap: 6px;
-  }
-  #fileBrowser .fileHeading button {
+  #previewTools {
     padding-inline: 8px;
-    gap: 4px;
   }
-  .documentRow a span,
-  .fileHeading button i {
+  .browsing header {
+    padding-inline: 10px;
+    height: 54px;
+  }
+  #fileBrowser :is(button, a),
+  #fileBrowser .previewTab button:last-child {
+    min-height: 44px;
+  }
+  #fileBrowser .previewTab button:last-child {
+    width: 42px;
+  }
+  #fileBrowser .previewTab {
+    height: 46px;
+  }
+  #fileBrowser i {
+    width: 18px;
+    height: 18px;
+  }
+  #fileBrowser input {
+    font-size: 16px;
+  }
+}
+@media (min-width: 721px) {
+  #fileBrowser #returnPreview {
     display: none;
+  }
+}
+@media (max-height: 480px) {
+  .browsing header {
+    height: 44px;
+  }
+  #previewTools {
+    min-height: 44px;
+    padding-block: 0;
+  }
+  .fileCanvas > * {
+    padding-block: 6px 50px;
+  }
+  .fileZoom {
+    bottom: 4px;
+  }
+}
+@media (max-width: 370px) {
+  #editorActions #export {
+    font-size: 0;
+    gap: 0;
   }
 }

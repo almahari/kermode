@@ -7,10 +7,12 @@
     <title>Markdown • Kermode</title>
     <link rel="icon" href="/favicon.ico" />
     <link rel="stylesheet" href="/gfm.min.css" />
+    <link rel="stylesheet" href="/reader.css" />
     <link rel="stylesheet" href="/markdown.css" />
     <script defer src="/files.js"></script>
     <script defer src="/gfm.min.js"></script>
     <script defer src="/player.js"></script>
+    <script defer src="/reader.js"></script>
     <script defer src="/markdown.js"></script>
   </head>
   <body>
@@ -153,27 +155,6 @@
         <option value="equation">Math block</option>
       </select>
     </div>
-    <template id="walkthroughTemplate">
-      <link rel="stylesheet" href="/player.css" />
-      <style>
-        * {
-          box-sizing: border-box;
-        }
-        [hidden] {
-          display: none !important;
-        }
-        .player {
-          height: var(--walkthrough-height, clamp(360px, 58vh, 560px));
-        }
-        .walk-controls {
-          flex-wrap: wrap;
-        }
-        .walk-panel {
-          padding-inline: 12px;
-        }
-      </style>
-      <div class="player"></div>
-    </template>
     <main>
       <section id="editor" hidden>
         <div class="sourceTitle">Markdown</div>
