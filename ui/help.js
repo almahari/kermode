@@ -23,6 +23,12 @@ const lessons = [
         "Choose Files, expand a folder or search, then select a diagram to preview it in a tab. Choose Edit to work in Code. A purple dot marks unsaved edits. Use Save or Ctrl+S (⌘S on Mac), then choose Files to see the saved result. If the file changed elsewhere, save a copy or reload it.",
       "Can I open related files together?":
         'Select files in the tree or follow a file link in a preview. Files keeps the current tab open and reuses a tab for each path. In Markdown, try [Login](flows/login.kmd) or [[Docs/Setup|Setup]]. In a Kermode or Mermaid flowchart, add click A "Guide.md" to link node A to a document.',
+      "How do I explore a workspace?":
+        "Use the project menu to switch folders. Press ⌘⇧F or Ctrl+Shift+F to search saved text. Knowledge graph shows linked notes and diagrams. Choose Split view for a second preview, or Table of contents to jump to a heading.",
+      "How do I open a nested diagram?":
+        'After declaring a service, add click Auth "Services/Auth.kmd". In Files, double-click the underlined service to explore it. Use the back arrow to return.',
+      "How do I manage saved files?":
+        "Open the file’s ••• menu to rename, move, duplicate or delete it. You can also drag it onto a folder or breadcrumb. Moving a file leaves links in other documents unchanged.",
       "How do I undo edits or read an outside change?":
         "In Code, open the arrow beside Save. Revert to saved restores the source last opened or saved. Reload from disk gets the current file. For a local import, reselect the file. Both actions support Undo.",
       "Where are my files?":

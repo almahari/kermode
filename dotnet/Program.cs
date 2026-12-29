@@ -21,6 +21,7 @@ internal static class Program
         Output: SVG (default), PNG, JPEG, HTML, PDF, GIF or MP4.
         Server settings in appsettings.json beside the executable (Kermode section):
           DiagramsDirectory (diagrams), Port (4317, 0 for a free port), OpenBrowser (true).
+          Workspaces (array of paths) replaces KERMODE_WORKSPACES when non-empty.
         Environment overrides: KERMODE_DIAGRAMS_DIR, KERMODE_PORT, KERMODE_OPEN_BROWSER.
         Command-line options take precedence.
         """;
@@ -218,13 +219,30 @@ internal static class Program
         return (port, open, directory);
     }
 
+    internal static string[] WorkspaceDirectories(IConfiguration config)
+    {
+        var section = config.GetSection("Kermode:Workspaces");
+        var paths = section.GetChildren().Select(item =>
+            string.IsNullOrWhiteSpace(item.Value)
+                ? throw Error("Each Kermode Workspaces entry must be a non-empty path.")
+                : item.Value
+        ).ToArray();
+        if (paths.Length > 0)
+            return paths;
+
+        var list = string.IsNullOrWhiteSpace(section.Value)
+            ? config["KERMODE_WORKSPACES"]
+            : section.Value;
+        return list?.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries) ?? [];
+    }
+
     private static async Task Serve(IReadOnlyDictionary<string, string> options)
     {
         var builder = WebApplication.CreateSlimBuilder(
             new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory }
         );
         var (port, open, diagramsDir) = ServerSettings(builder.Configuration, options);
-        var library = new DiagramLibrary(diagramsDir);
+        var library = new DiagramLibrary(diagramsDir, WorkspaceDirectories(builder.Configuration));
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(o =>
         {
@@ -286,6 +304,7 @@ internal static class Program
                 "studio",
                 "files",
                 "workspace",
+                "projects",
                 "reader",
                 "markdown",
                 "gfm.min",
@@ -296,7 +315,7 @@ internal static class Program
         )
         {
             Asset($"/{name}.js", name + ".js", "text/javascript; charset=utf-8");
-            if (name is "app" or "help" or "player" or "studio" or "files" or "reader" or "markdown" or "gfm.min")
+            if (name is "app" or "help" or "player" or "studio" or "projects" or "files" or "reader" or "markdown" or "gfm.min")
                 Asset($"/{name}.css", name + ".css", "text/css");
         }
         app.MapPost(

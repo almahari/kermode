@@ -114,7 +114,7 @@ function referenceRows(examples, mermaid) {
   basic(
     "File link",
     'click A "Guide.md"',
-    "Link a declared node to another file in the same project. Follow it in Files.",
+    "Link a node to a file. In Files, click for a note or double-click for a nested diagram.",
     flow('A -> B\nclick A "Guide.md"'),
   );
 
@@ -426,7 +426,7 @@ function referenceRows(examples, mermaid) {
   mStyle(
     "File link",
     'click A "Guide.md"',
-    "Open a linked note or diagram in a preview tab in Files.",
+    "In Files, click for a note or double-click for a nested diagram.",
     chart('A --> B\nclick A "Guide.md"'),
   );
   mStyle("Group", "subgraph Store\n  A --> B\nend", "Group related nodes between subgraph and end.");

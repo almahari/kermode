@@ -107,6 +107,13 @@ fn handle(
         (&Method::Get, "/files.css") => {
             Ok(("text/css", include_bytes!("../ui/files.css").to_vec()))
         }
+        (&Method::Get, "/projects.js") => Ok((
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/projects.js").to_vec(),
+        )),
+        (&Method::Get, "/projects.css") => {
+            Ok(("text/css", include_bytes!("../ui/projects.css").to_vec()))
+        }
         (&Method::Get, "/workspace.js") => Ok((
             "text/javascript; charset=utf-8",
             include_bytes!("../ui/workspace.js").to_vec(),

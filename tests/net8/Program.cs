@@ -52,7 +52,7 @@ if (args is ["--smoke", var folder])
             {
                 foreach (var id in new[] { "fileEntries", "previewTabs", "editPreview" })
                     Check(page.Contains($"id=\"{id}\""), $"Files page missing {id}");
-                foreach (var asset in new[] { "workspace.js", "reader.js", "reader.css" })
+                foreach (var asset in new[] { "workspace.js", "projects.js", "projects.css", "reader.js", "reader.css" })
                     Check((await http.GetStringAsync("/" + asset)).Length > 0, $"Missing {asset}");
             }
             if (route == "/")
@@ -152,6 +152,18 @@ using (var config = new ConfigurationManager())
     var options = new Dictionary<string, string>();
     (ushort, bool, string) Settings() => Kermode.Program.ServerSettings(config, options);
     Check(Settings() == (4317, true, "diagrams"), "Built-in server defaults");
+    string[] Workspaces() => Kermode.Program.WorkspaceDirectories(config);
+    Check(Workspaces().Length == 0, "No extra workspaces by default");
+    config["KERMODE_WORKSPACES"] = $"Docs{Path.PathSeparator}Flows";
+    Check(Workspaces().SequenceEqual(["Docs", "Flows"]), "Workspace environment fallback");
+    config["Kermode:Workspaces"] = "Project notes";
+    Check(Workspaces().SequenceEqual(["Project notes"]), "Workspace path overrides environment");
+    config["Kermode:Workspaces"] = null;
+    config["Kermode:Workspaces:0"] = "Service docs";
+    config["Kermode:Workspaces:1"] = "Architecture";
+    Check(Workspaces().SequenceEqual(["Service docs", "Architecture"]), "Workspace list replaces environment");
+    config["Kermode:Workspaces:1"] = " ";
+    Reject(() => Workspaces(), "Workspaces");
     config["Kermode:DiagramsDirectory"] = "Docs";
     config["Kermode:Port"] = "5000";
     config["Kermode:OpenBrowser"] = "false";

@@ -41,7 +41,7 @@ function bindFileLink(a, file, href, onOpen, wiki = false) {
     const route = onOpen ? "/files" : isNote(target) ? "/preview" : "/editor";
     a.setAttribute(
       "href",
-      route + "?file=" + encodeURIComponent(target) + url.hash,
+      projectUrl(route + "?file=" + encodeURIComponent(target) + url.hash),
     );
     if (onOpen)
       a.onclick = (event) => {
@@ -54,7 +54,7 @@ function bindFileLink(a, file, href, onOpen, wiki = false) {
         )
           return;
         event.preventDefault();
-        onOpen(target, url.hash, { wiki });
+        onOpen(target, url.hash, { wiki, nested: !!a.dataset.nested });
       };
     return target;
   } catch {
@@ -76,7 +76,26 @@ function diagramLinks(file, onOpen, fileLinks = {}) {
     const target = bindFileLink(a, file, href.trim(), onOpen);
     if (!target) return;
     const title = document.createElementNS(ns, "title");
-    title.textContent = "Open " + target;
+    const nested = isDiagram(target);
+    title.textContent =
+      (nested ? "Double-click to explore " : "Open ") + target;
+    if (nested) {
+      // A double-click on a service drills down. Keyboard activation and
+      // tapping a link on a touch screen should still work in one gesture.
+      const follow = a.onclick;
+      a.onclick = (event) => {
+        if (
+          !event.detail ||
+          event.pointerType === "touch" ||
+          matchMedia("(pointer: coarse)").matches
+        )
+          follow(event);
+        else if (!event.ctrlKey && !event.metaKey && !event.shiftKey)
+          event.preventDefault();
+      };
+      a.ondblclick = follow;
+      a.dataset.nested = "true";
+    }
     a.append(title);
     a.setAttribute("aria-label", title.textContent);
     return a;
@@ -85,6 +104,7 @@ function diagramLinks(file, onOpen, fileLinks = {}) {
 
 const diagramLinkStyles = `
   svg a[href] { cursor: pointer }
+  svg a[data-nested] { cursor: zoom-in }
   svg a[href] text { text-decoration: underline; text-underline-offset: 3px }
   svg a[href]:is(:hover, :focus-visible) { opacity: .76 }
 `;
@@ -152,53 +172,53 @@ function mountWalkthrough(host, data, makeLink) {
   );
 }
 
+// Convert wiki links in prose only. Build text nodes after sanitizing so an
+// alias can never inject markup or change the meaning of a code sample.
+function linkNotes(fragment, wikiLinks) {
+  const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) {
+    const text = walker.currentNode;
+    if (
+      text.data.includes("[[") &&
+      !text.parentElement?.closest("a,pre,code,math")
+    )
+      nodes.push(text);
+  }
+  for (const text of nodes) {
+    const result = document.createDocumentFragment();
+    let start = 0;
+    for (const match of text.data.matchAll(
+      /(?<!!)\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]+))?\]\]/g,
+    )) {
+      const ref = match[1].trim();
+      const [name, ...heading] = ref.split("#");
+      if (!ref || /^(?:[a-z]+:|\/\/)/i.test(ref)) continue;
+      const a = document.createElement("a");
+      let path = name;
+      if (path && !isDiagram(path) && !isNote(path)) path += ".md";
+      if (path.includes("/") && !/^(?:\.{1,2})?\//.test(path))
+        path = "/" + path;
+      if (name && !name.includes("/")) wikiLinks.add(a);
+      a.textContent = match[2]?.trim() || ref;
+      a.setAttribute(
+        "href",
+        encodeURI(path) +
+          (heading.length ? "#" + encodeURIComponent(heading.join("#")) : ""),
+      );
+      result.append(text.data.slice(start, match.index), a);
+      start = match.index + match[0].length;
+    }
+    if (start) {
+      result.append(text.data.slice(start));
+      text.replaceWith(result);
+    }
+  }
+}
+
 // Each open document owns its assets and players. Switching tabs only pauses them.
 function createMarkdownReader(content, file, onOpen) {
   const wikiLinks = new WeakSet();
-
-  // Convert wiki links in prose only. Build text nodes after sanitizing so an
-  // alias can never inject markup or change the meaning of a code sample.
-  function linkNotes(fragment) {
-    const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
-    const nodes = [];
-    while (walker.nextNode()) {
-      const text = walker.currentNode;
-      if (
-        text.data.includes("[[") &&
-        !text.parentElement?.closest("a,pre,code,math")
-      )
-        nodes.push(text);
-    }
-    for (const text of nodes) {
-      const result = document.createDocumentFragment();
-      let start = 0;
-      for (const match of text.data.matchAll(
-        /(?<!!)\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]+))?\]\]/g,
-      )) {
-        const ref = match[1].trim();
-        const [name, ...heading] = ref.split("#");
-        if (!ref || /^(?:[a-z]+:|\/\/)/i.test(ref)) continue;
-        const a = document.createElement("a");
-        let path = name;
-        if (path && !isDiagram(path) && !isNote(path)) path += ".md";
-        if (path.includes("/") && !/^(?:\.{1,2})?\//.test(path))
-          path = "/" + path;
-        if (name && !name.includes("/")) wikiLinks.add(a);
-        a.textContent = match[2]?.trim() || ref;
-        a.setAttribute(
-          "href",
-          encodeURI(path) +
-            (heading.length ? "#" + encodeURIComponent(heading.join("#")) : ""),
-        );
-        result.append(text.data.slice(start, match.index), a);
-        start = match.index + match[0].length;
-      }
-      if (start) {
-        result.append(text.data.slice(start));
-        text.replaceWith(result);
-      }
-    }
-  }
 
   function prepareLink(a) {
     const href = a.getAttribute("href").trim();
@@ -287,7 +307,7 @@ function createMarkdownReader(content, file, onOpen) {
   }
 
   function decorate(fragment) {
-    linkNotes(fragment);
+    linkNotes(fragment, wikiLinks);
     const slugs = new GFM.Slugger();
     for (const heading of fragment.querySelectorAll("h1,h2,h3,h4,h5,h6")) {
       if (!heading.id) heading.id = slugs.slug(heading.textContent);
@@ -435,5 +455,5 @@ function createMarkdownReader(content, file, onOpen) {
       // Ignore malformed fragments.
     }
   }
-  return { render, pause, anchor };
+  return { render, pause, anchor, content };
 }

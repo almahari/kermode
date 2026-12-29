@@ -17,7 +17,7 @@ function setupStudio() {
     completion = $("completion"),
     help = $("wordHelp");
   const map = $("hitMap");
-  const storeKey = "kermode.tabs.v1";
+  const storeKey = projectKey("kermode.tabs.v1");
   let docs = [{}],
     index = 0,
     tabKey,
@@ -979,5 +979,18 @@ function setupStudio() {
     rendered,
     active: () => docs[index],
     openFile,
+    relocate(path, destination, version, nextVersion) {
+      for (const doc of docs) {
+        if (doc.file?.local || doc.file?.path !== path) continue;
+        if (!destination) delete doc.file;
+        else {
+          doc.file.path = destination;
+          if (doc.file.version === version) doc.file.version = nextVersion;
+          doc.name = fileName(destination).replace(/\.[^.]+$/, "");
+          if (doc === docs[index]) $("name").value = doc.name;
+        }
+        window.save();
+      }
+    },
   };
 }

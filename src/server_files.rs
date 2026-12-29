@@ -11,6 +11,7 @@ use std::{
 
 pub struct Library {
     root: PathBuf,
+    projects: Vec<(String, PathBuf)>,
     // Keep version checks and replacement together across HTTP workers.
     lock: Mutex<()>,
 }
@@ -20,6 +21,8 @@ struct Command {
     path: String,
     source: Option<String>,
     version: Option<String>,
+    destination: Option<String>,
+    workspace: Option<String>,
 }
 const LIMIT: u64 = 1 << 20;
 const CONFLICT: &str = "This file changed on disk. Reopen it in Files or save a copy.";
@@ -101,8 +104,18 @@ fn read(path: &Path) -> Result<String, String> {
 
 impl Library {
     pub fn new(root: PathBuf) -> Self {
+        let projects = std::env::var_os("KERMODE_WORKSPACES")
+            .map(|paths| {
+                std::env::split_paths(&paths)
+                    .filter(|p| !p.as_os_str().is_empty())
+                    .filter_map(|p| std::path::absolute(p).ok())
+                    .map(|p| (revision(&p, &[]), p))
+                    .collect()
+            })
+            .unwrap_or_default();
         Self {
             root,
+            projects,
             lock: Mutex::new(()),
         }
     }
@@ -110,11 +123,41 @@ impl Library {
         let cmd: Command =
             serde_json::from_value(v).map_err(|_| "Expected a file action and path")?;
         let _guard = self.lock.lock().map_err(|_| "File browser unavailable")?;
-        if !self.root.try_exists().map_err(io_error)? {
-            fs::create_dir_all(&self.root).map_err(io_error)?;
+        if cmd.action == "workspaces" {
+            let mut roots = vec![
+                json!({"id":"main","name":self.root.file_name().unwrap_or_default().to_string_lossy()}),
+            ];
+            for (id, path) in &self.projects {
+                roots.push(
+                    json!({"id":id,"name":path.file_name().unwrap_or_default().to_string_lossy()}),
+                );
+            }
+            return Ok(json!({"roots":roots}));
         }
-        check_dir(&self.root)?;
-        let mut dir = self.root.clone();
+        let mut scope = cmd.workspace.as_deref().unwrap_or("main").split('/');
+        let id = scope.next().unwrap();
+        let mut root = if id == "main" {
+            if !self.root.try_exists().map_err(io_error)? {
+                fs::create_dir_all(&self.root).map_err(io_error)?;
+            }
+            self.root.clone()
+        } else {
+            self.projects
+                .iter()
+                .find(|(key, _)| key == id)
+                .ok_or("Unknown workspace")?
+                .1
+                .clone()
+        };
+        check_dir(&root)?;
+        for part in scope {
+            if !valid(part) {
+                return Err("Invalid workspace folder".into());
+            }
+            root.push(part);
+            check_dir(&root)?;
+        }
+        let mut dir = root.clone();
         let mut parts: Vec<_> = if cmd.path.is_empty() {
             vec![]
         } else {
@@ -152,7 +195,7 @@ impl Library {
                     }
                 }
                 Ok(
-                    json!({"entries":entries,"root":self.root.file_name().unwrap_or_default().to_string_lossy()}),
+                    json!({"entries":entries,"root":root.file_name().unwrap_or_default().to_string_lossy()}),
                 )
             }
             "mkdir" => {
@@ -185,6 +228,52 @@ impl Library {
                 Ok(
                     json!({"version":revision(&path,text.as_bytes()),"source":text.strip_prefix('\u{feff}').unwrap_or(&text)}),
                 )
+            }
+            "move" | "duplicate" | "delete" => {
+                let text = read(&path)?;
+                if cmd.version.ok_or(CONFLICT)? != revision(&path, text.as_bytes()) {
+                    return Err(CONFLICT.into());
+                }
+                if cmd.action == "delete" {
+                    fs::remove_file(path).map_err(io_error)?;
+                    return Ok(json!({}));
+                }
+                let mut parts = cmd
+                    .destination
+                    .as_deref()
+                    .unwrap_or("")
+                    .split('/')
+                    .peekable();
+                let mut dest = root;
+                while let Some(part) = parts.next() {
+                    if !valid(part) {
+                        return Err("Invalid destination".into());
+                    }
+                    dest.push(part);
+                    if parts.peek().is_some() {
+                        check_dir(&dest)?;
+                    } else if !document(part) {
+                        return Err("Choose a Markdown or diagram filename".into());
+                    }
+                }
+                // Create exclusively, including on drives without hard-link support.
+                if cmd.action == "duplicate" || fs::hard_link(&path, &dest).is_err() {
+                    let mut copy = fs::File::create_new(&dest).map_err(io_error)?;
+                    let result = (|| {
+                        copy.set_permissions(fs::metadata(&path)?.permissions())?;
+                        copy.write_all(text.as_bytes())?;
+                        copy.sync_all()
+                    })();
+                    if let Err(e) = result {
+                        drop(copy);
+                        let _ = fs::remove_file(&dest);
+                        return Err(io_error(e));
+                    }
+                }
+                if cmd.action == "move" {
+                    fs::remove_file(path).map_err(io_error)?;
+                }
+                Ok(json!({"version":revision(&dest,text.as_bytes())}))
             }
             "save" => {
                 let mut text = cmd.source.ok_or("Missing source")?;

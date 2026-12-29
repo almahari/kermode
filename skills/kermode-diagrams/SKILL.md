@@ -1,6 +1,6 @@
 ---
 name: kermode-diagrams
-description: Create, edit and validate Kermode project documentation and diagrams. Use for Kermode Markdown files, GitHub-flavored docs with embedded Kermode or Mermaid diagrams, animated walkthroughs, preview links, .kmd and .mmd sources, themes, and headless CLI exports to HTML, SVG, PDF, GIF, MP4, PNG or JPEG.
+description: Create, edit and validate Kermode project documentation and diagrams. Use for Kermode Markdown files, GitHub-flavored docs with embedded Kermode or Mermaid diagrams, nested diagrams with service drill-downs, animated walkthroughs, preview links, .kmd and .mmd sources, themes, and headless CLI exports to HTML, SVG, PDF, GIF, MP4, PNG or JPEG.
 ---
 
 For a documentation request, work in the Markdown file and follow **Project documentation** below. For standalone diagrams and exports, use `kermode render` explicitly. Bare `kermode` opens Project files. For a .NET 8 checkout, run `dotnet build /path/to/kermode/Kermode.csproj -c Release` and substitute `dotnet /path/to/kermode/bin/Release/net8.0/kermode.dll` for `kermode`. Rebuild after changing embedded UI files. Prefer the project build when another Kermode version is on PATH. For a published folder, use the included executable directly.
@@ -60,6 +60,46 @@ walkthrough "Order lookup" {
 2. To validate a diagram, pass only its inner source to `kermode render - -o check.svg`, retaining any nested snippet fences. For walkthroughs, also check playback in the document. Verify that diagrams, images and links resolve and the steps animate in order.
 3. Reuse the running project server. If needed for preview, start `kermode serve --no-open --port 0 --diagrams-dir "/path/to/project"` and use the actual printed origin. Check for **New Markdown** if the installed build may predate documentation support.
 4. For the project tree and linked preview tabs, use `/files?file=Docs%2FOrder%20lookup.md`. The editor uses `/markdown?file=Docs%2FOrder%20lookup.md`. **Copy preview link** gives the standalone saved version at `/preview?file=Docs%2FOrder%20lookup.md`. Encode the root-relative path once as a query value and append any heading fragment after it. A local preview link requires that server and project folder. Return the document path and, when running, its verified preview URL.
+
+## Nested diagrams
+
+Use nested diagrams when a reader should be able to open a service from an overview and explore its internals. Keep one node per service in the parent. Reuse an existing child diagram when available, or create a separate source file for it in the same workspace.
+
+Save the parent as `Architecture.kmd` at the workspace root. Put `click` after the node declaration and before any walkthrough. Use the node ID (`auth`) even when the displayed label is different.
+
+```text
+kermode
+layout right
+box auth "Auth service"
+Client -> auth -> API
+click auth "Services/Auth.kmd"
+```
+
+Save the child as `Services/Auth.kmd`.
+
+```text
+kermode
+layout right
+box verify "Verify credentials"
+database accounts "Accounts"
+box issue "Issue token"
+verify -> accounts
+verify -> issue "Valid"
+```
+
+For a Mermaid parent, save this equivalent overview as `Architecture.mmd`. It opens the same child.
+
+```mermaid
+flowchart LR
+    Client --> auth[Auth service] --> API
+    click auth "Services/Auth.kmd"
+```
+
+Resolve the quoted path from the parent file's folder. If the parent moves to `Docs/Architecture.kmd`, use `../Services/Auth.kmd` or `/Services/Auth.kmd`. Keep the extension and filename case exact. Repeat the same pattern in a child for deeper navigation.
+
+Render each source separately to check syntax. Then open the parent in **Files** and double-click the underlined **Auth service** node. On touchscreens tap once, or focus the link and press Enter. Verify that the child opens and the preview toolbar's **Return to parent diagram** arrow takes you back. A link to a Markdown note opens with one click.
+
+Deliver the parent and all referenced child files with their folder structure intact. Share the parent's Files URL for interactive navigation. A static image alone cannot open the child files.
 
 ## Standalone diagrams
 

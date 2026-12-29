@@ -1,10 +1,22 @@
 "use strict";
 
+const projectScope =
+  new URLSearchParams(location.search).get("workspace") || "main";
+const projectKey = (key) =>
+  projectScope === "main"
+    ? key
+    : "project:" + encodeURIComponent(projectScope) + ":" + key;
+function projectUrl(path, scope = projectScope) {
+  if (scope === "main") return path;
+  const url = new URL(path, location.origin);
+  url.searchParams.set("workspace", scope);
+  return url.pathname + url.search + url.hash;
+}
 async function requestFile(action, path, fields = {}) {
   const response = await fetch("/files", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action, path, ...fields }),
+    body: JSON.stringify({ action, path, workspace: projectScope, ...fields }),
   });
   if (!response.ok)
     throw Error(
@@ -25,8 +37,42 @@ function setupFiles(studio) {
     busy = false;
   const join = (name) => (folder ? folder + "/" + name : name);
   const tree = setupFileTree(browse, previewFile);
-  const previews = setupPreviews(previewFile, edit);
+  const previews = setupPreviews(previewFile, edit, tree.resolveWiki);
   const sidebar = setupSidebar(previews.pause);
+  $("files").href = projectUrl("/files");
+  $("backToEditor").href = projectUrl("/editor");
+  setupProjects(
+    previewFile,
+    async (action, path, destination, version) => {
+      if (busy) throw Error("Wait for the current save to finish.");
+      busy = true;
+      try {
+        const result = await requestFile(action, path, {
+          destination,
+          version,
+        });
+        form.hidden = true;
+        if (action !== "duplicate") {
+          studio.relocate(path, destination, version, result.version);
+          if (isNote(path))
+            updateNoteTabs(path, destination, version, result.version);
+          previews.remove(path);
+        }
+        const file = destination || previews.path();
+        tree.show(file ? fileParent(file) : folder, file, true, true);
+        if (file) previewFile(file, "", { replace: action !== "duplicate" });
+        else browse(folder);
+        toast(action === "delete" ? "Deleted " + path : "Saved " + destination);
+      } finally {
+        busy = false;
+        status(studio.active());
+      }
+    },
+    (path) => {
+      sidebar.showFile();
+      previews.split(path);
+    },
+  );
   function error(text = "") {
     message.textContent = text;
     message.hidden = !text;
@@ -79,7 +125,7 @@ function setupFiles(studio) {
       layout();
       sync();
       if (isDiagram(path)) {
-        history.replaceState(null, "", "/editor");
+        history.replaceState(null, "", projectUrl("/editor"));
         edit(path);
       }
       return;
@@ -107,15 +153,20 @@ function setupFiles(studio) {
     document.title = file
       ? fileName(file) + " • Files • Kermode"
       : "Files • Kermode";
+    const parent = history.state?.parentDiagram;
+    $("parentDiagram").hidden = !parent;
+    $("parentDiagram").title = parent ? "Return to " + parent : "";
+    $("parentDiagram").onclick = () => history.back();
     previews.show(file, file ? location.hash : "", entering);
     tree.show(folder, file, entering, reveal);
     if (entering && !$("fileSidebar").hidden)
       $("filesHeading").focus({ preventScroll: true });
   }
-  function navigate(url, replace = false) {
+  function navigate(url, replace = false, state = null) {
+    url = projectUrl(url);
     if (url !== location.pathname + location.search + location.hash) {
-      if (replace) history.replaceState(null, "", url);
-      else history.pushState(null, "", url);
+      if (replace) history.replaceState(state, "", url);
+      else history.pushState(state, "", url);
     }
     route();
   }
@@ -135,7 +186,7 @@ function setupFiles(studio) {
   async function previewFile(
     path,
     hash = "",
-    { replace = false, wiki = false } = {},
+    { replace = false, wiki = false, hit = null, nested = false } = {},
   ) {
     if (wiki) {
       const id = ++requestId;
@@ -150,7 +201,9 @@ function setupFiles(studio) {
     navigate(
       path ? "/files?file=" + encodeURIComponent(path) + hash : "/files",
       replace,
+      nested ? { parentDiagram: previews.path() } : null,
     );
+    if (hit) previews.find(hit);
   }
   function showFiles() {
     const file = studio.active().file;
@@ -191,7 +244,7 @@ function setupFiles(studio) {
   async function edit(path) {
     if (busy) return;
     if (isNote(path)) {
-      location.assign("/markdown?file=" + encodeURIComponent(path));
+      location.assign(projectUrl("/markdown?file=" + encodeURIComponent(path)));
       return;
     }
     const id = ++requestId;
@@ -264,7 +317,9 @@ function setupFiles(studio) {
         form.hidden = true;
         if (id !== requestId || panel.hidden) return;
         if (action === "markdown")
-          location.assign("/markdown?file=" + encodeURIComponent(path));
+          location.assign(
+            projectUrl("/markdown?file=" + encodeURIComponent(path)),
+          );
         else editDiagram(path, { ...result, source });
       } else {
         const result = await requestFile("save", path, {

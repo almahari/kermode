@@ -4,7 +4,7 @@ namespace Kermode;
 
 // The same relative-path protocol as src/server_files.rs. Files are never
 // mounted as web content. The editor receives source inside JSON only.
-internal sealed class DiagramLibrary(string directory)
+internal sealed class DiagramLibrary(string directory, IEnumerable<string> workspaces)
 {
     public string Root { get; } = Path.GetFullPath(directory);
     private readonly object gate = new();
@@ -13,7 +13,23 @@ internal sealed class DiagramLibrary(string directory)
         "This file changed on disk. Reopen it in Files or save a copy.";
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
-    internal record Command(string Action, string Path, string? Source, string? Version);
+    internal record Command(string Action, string Path, string? Source, string? Version,
+        string? Destination = null, string? Workspace = null);
+
+    private readonly Dictionary<string, string> projects =
+        workspaces.Select(Path.GetFullPath).Distinct()
+            .ToDictionary(path => Revision(path, "")[..16], path => path);
+
+    private static string Folder(string root, IEnumerable<string> parts)
+    {
+        foreach (var part in parts)
+        {
+            if (!Valid(part)) throw Error("Invalid folder name");
+            root = Path.Combine(root, part);
+            CheckDirectory(root);
+        }
+        return root;
+    }
 
     private static bool Valid(string s) =>
         s.Length > 0
@@ -119,18 +135,22 @@ internal sealed class DiagramLibrary(string directory)
             string[] parts = cmd.Path.Length == 0 ? [] : cmd.Path.Split('/');
             if (parts.Any(p => !Valid(p)))
                 throw Error("Invalid file or folder name");
-            var dir = Root;
-            if (!Directory.Exists(dir))
-                Directory.CreateDirectory(dir);
-            CheckDirectory(dir);
-            int parents = parts.Length - (cmd.Action == "list" ? 0 : 1);
-            if (parents < 0)
-                throw Error("Enter a name");
-            foreach (string part in parts.Take(parents))
+            if (cmd.Action == "workspaces")
             {
-                dir = Path.Combine(dir, part);
-                CheckDirectory(dir);
+                var roots = new Dictionary<string, string>(projects) { ["main"] = Root };
+                return new { roots = roots.Select(pair => new {
+                    id = pair.Key, name = new DirectoryInfo(pair.Value).Name
+                }) };
             }
+            var scope = (cmd.Workspace ?? "main").Split('/');
+            var root = scope[0] == "main" ? Root
+                : projects.GetValueOrDefault(scope[0]) ?? throw Error("Unknown workspace");
+            if (root == Root && !Directory.Exists(root)) Directory.CreateDirectory(root);
+            CheckDirectory(root);
+            root = Folder(root, scope.Skip(1));
+            int parents = parts.Length - (cmd.Action == "list" ? 0 : 1);
+            if (parents < 0) throw Error("Enter a name");
+            var dir = Folder(root, parts.Take(parents));
             if (cmd.Action == "list")
             {
                 var entries = new DirectoryInfo(dir)
@@ -143,7 +163,7 @@ internal sealed class DiagramLibrary(string directory)
                     )
                     .Select(f => new { name = f.Name, folder = f is DirectoryInfo })
                     .ToArray();
-                return new { entries, root = new DirectoryInfo(Root).Name };
+                return new { entries, root = new DirectoryInfo(root).Name };
             }
             var name = parts[^1];
             var path = Path.Combine(dir, name);
@@ -170,6 +190,22 @@ internal sealed class DiagramLibrary(string directory)
             }
             if (!Document(name))
                 throw Error("Use .md, .markdown, .kmd, .kermode, .mmd or .mermaid");
+            if (cmd.Action is "move" or "duplicate" or "delete")
+            {
+                var original = CheckVersion(path, cmd.Version ?? throw Error(Conflict));
+                if (cmd.Action == "delete")
+                {
+                    File.Delete(path);
+                    return new { };
+                }
+                var target = (cmd.Destination ?? "").Split('/');
+                if (!Valid(target[^1]) || !Document(target[^1]))
+                    throw Error("Choose a valid Markdown or diagram filename");
+                var dest = Path.Combine(Folder(root, target.SkipLast(1)), target[^1]);
+                if (cmd.Action == "duplicate") return Save(dest, original, null);
+                File.Move(path, dest, overwrite: false);
+                return new { version = Revision(dest, original) };
+            }
             if (cmd.Action == "save")
                 return Save(path, cmd.Source ?? throw Error("Missing source"), cmd.Version);
             if (cmd.Action != "open")

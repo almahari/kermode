@@ -9,6 +9,8 @@
     <link rel="stylesheet" href="/gfm.min.css" />
     <link rel="stylesheet" href="/reader.css" />
     <link rel="stylesheet" href="/markdown.css" />
+    <link rel="stylesheet" href="/projects.css" />
+    <script defer src="/projects.js"></script>
     <script defer src="/files.js"></script>
     <script defer src="/gfm.min.js"></script>
     <script defer src="/player.js"></script>
@@ -25,6 +27,14 @@
         >Kermode
       </div>
       <strong id="path"></strong>
+      <button
+        id="toggleContents"
+        aria-label="Table of contents"
+        title="Table of contents"
+        aria-expanded="false"
+      >
+        ☰
+      </button>
       <a
         class="help-link"
         href="/help#markdown"
@@ -156,6 +166,12 @@
       </select>
     </div>
     <main>
+      <nav
+        class="headingList"
+        id="contentsList"
+        aria-label="Table of contents"
+        hidden
+      ></nav>
       <section id="editor" hidden>
         <div class="sourceTitle">Markdown</div>
         <textarea

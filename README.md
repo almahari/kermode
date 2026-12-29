@@ -53,6 +53,41 @@ kermode serve --diagrams-dir "$HOME/Documents/Diagrams"
 - If the disk copy changed since opening, Kermode keeps your draft and refuses to overwrite it. Save a copy or use **Reload from disk** to load the latest version.
 - The browser works with UTF-8 `.md`, `.markdown`, `.kmd`, `.kermode`, `.mmd` and `.mermaid` sources in the configured folder. Choose a trusted, writable directory. Dot-prefixed entries, symbolic links and junctions are excluded. **Open** still imports a file from your computer and **Export** still downloads files to the browser.
 
+### Search, organize and compare files
+
+- Press **⌘⇧F** on macOS or **Ctrl+Shift+F** on Windows and Linux for **Global search**. Search reads saved files in this workspace, including Markdown, node labels and IDs, and walkthrough steps. Use the arrow keys and Enter to open a result. The field above the file tree filters names only.
+- Use **•••** or right-click a file to **Rename**, **Move**, **Duplicate** or **Delete**. F2 renames the focused file. Delete asks for confirmation before permanently removing the disk copy. Drag a file onto a folder or breadcrumb and confirm the destination. These actions leave references in other files unchanged.
+- Choose **Split view** in the preview toolbar and select a second file, or open the second file’s **•••** menu and choose **Open in split view**. Switch tabs on the left, swap previews with ⇄, or close the second pane. On small screens the panes stack vertically.
+- **Table of contents** opens a collapsible list of Markdown headings in Files, the Markdown editor and the standalone preview.
+- **Knowledge graph** shows saved notes and diagrams, including isolated files. Arrows follow local Markdown links, wiki links, diagram embeds and node links. Hover or focus a file to highlight its neighbors. Filter by name or path, zoom or fit the graph, and select a node to open it.
+
+### Switch workspaces
+
+Use the workspace menu above the file filter to switch between the main project, its top-level folders and the currently selected folder. To use a deeper folder, navigate to it in the tree first. Each workspace has its own search, graph, preview tabs and editor drafts. Paths and links resolve within the selected workspace.
+
+Both servers accept additional trusted project directories through `KERMODE_WORKSPACES` at launch. Separate existing directories with a colon on macOS and Linux or a semicolon on Windows.
+
+```sh
+KERMODE_WORKSPACES="$HOME/Docs:$HOME/Architecture" kermode serve
+```
+
+```powershell
+$env:KERMODE_WORKSPACES = "D:\Docs;D:\Architecture"
+kermode.exe serve
+```
+
+### Nested diagrams
+
+In a Kermode or Mermaid flowchart, link a service to a saved diagram. For example, save the following diagram alongside a `Services` directory containing `Auth.kmd`.
+
+```kermode
+kermode
+Client -> Auth
+click Auth "Services/Auth.kmd"
+```
+
+In **Files**, double-click the underlined service, tap it on a touchscreen or focus it and press Enter. Use the back arrow in the preview toolbar to return to the parent. Links to Markdown still open with one click.
+
 ### .NET server settings
 
 Edit [appsettings.json](appsettings.json) beside `kermode`, `kermode.exe` or `kermode.dll` and restart the server. For source builds, edit the checkout's copy before building. The file ships separately even with single-file releases. The Rust build uses its existing command-line options.
@@ -61,21 +96,25 @@ Edit [appsettings.json](appsettings.json) beside `kermode`, `kermode.exe` or `ke
 {
   "Kermode": {
     "DiagramsDirectory": "diagrams",
+    "Workspaces": [],
     "Port": 4317,
     "OpenBrowser": true
   }
 }
 ```
 
-Command-line options take precedence over environment variables, then the JSON settings, then the built-in defaults shown above. You can omit the file or individual settings.
+Set `"Workspaces": ["Docs", "Architecture"]` to list additional project folders in **Files**. A non-empty list replaces `KERMODE_WORKSPACES` and keeps `DiagramsDirectory` as the main project. Leave the list empty or omit it to use the environment variable. You can also supply a single string in the same format as `KERMODE_WORKSPACES`.
+
+For the other settings, command-line options take precedence over environment variables, then the JSON settings, then the built-in defaults shown above.
 
 | Setting | Environment variable | Command-line override |
 | --- | --- | --- |
 | DiagramsDirectory | `KERMODE_DIAGRAMS_DIR` | `--diagrams-dir PATH` |
+| Workspaces | `KERMODE_WORKSPACES` (fallback) | — |
 | Port | `KERMODE_PORT` | `--port 0` for a free port, or 1–65535 |
 | OpenBrowser | `KERMODE_OPEN_BROWSER` | `--open` or `--no-open` |
 
-The standard .NET names `Kermode__DiagramsDirectory`, `Kermode__Port` and `Kermode__OpenBrowser` also work. The shorter names in the table win if both forms are set. Use `true` or `false` for browser launch.
+The standard .NET names `Kermode__DiagramsDirectory`, `Kermode__Port` and `Kermode__OpenBrowser` also work. For these three settings the shorter names in the table win if both forms are set. Use `true` or `false` for browser launch.
 
 The directory holds both Markdown and diagram files. Relative paths resolve from the directory where you launch Kermode. Use an absolute path to open the same project from any location, for example `"D:/Team docs"` or `"/srv/kermode/docs"`.
 
@@ -532,7 +571,7 @@ node tests/importers.cjs
 node tests/scenes.cjs
 ```
 
-The file browser test starts its own server in a temporary directory. Run `node tests/files.cjs` after `cargo build` or set `KERMODE_EXE` to the path of a built Rust or .NET executable before running the test.
+The Files and workspace tests each start a server in a temporary directory. Run `node tests/files.cjs` and `node tests/projects.cjs` after `cargo build` or set `KERMODE_EXE` to the path of a built Rust or .NET executable before running the test.
 
 ## AI skill
 

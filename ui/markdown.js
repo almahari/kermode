@@ -15,8 +15,8 @@ let saved,
   timer;
 
 const tabs = new Map();
-const tabKey = "kermode.markdown.tabs.v1";
-const draftKey = (file) => "kermode.markdown.draft:" + file;
+const tabKey = projectKey("kermode.markdown.tabs.v1");
+const draftKey = (file) => projectKey("kermode.markdown.draft:" + file);
 if (editing) {
   try {
     for (const file of JSON.parse(localStorage.getItem(tabKey) || "[]")) {
@@ -29,9 +29,9 @@ if (editing) {
 function updatePath() {
   folder = path.split("/").slice(0, -1).join("/");
   const query = "?file=" + encodeURIComponent(path);
-  $("files").href = "/files" + query;
-  $("preview").href = "/preview" + query;
-  $("edit").href = "/markdown" + query;
+  $("files").href = projectUrl("/files" + query);
+  $("preview").href = projectUrl("/preview" + query);
+  $("edit").href = projectUrl("/markdown" + query);
   $("path").textContent = $("path").title = path;
   document.title = (path || "Markdown") + " • Kermode";
 }
@@ -179,9 +179,14 @@ function error(message = "") {
   $("error").hidden = !message;
 }
 
+const contents = setupContents();
+searchShortcut((file) =>
+  location.assign(projectUrl("/files?file=" + encodeURIComponent(file))),
+);
 let reader;
 function render() {
   reader.render(source.value);
+  contents(content);
 }
 window.addEventListener("pagehide", () => reader?.pause());
 

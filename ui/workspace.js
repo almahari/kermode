@@ -7,7 +7,7 @@ const fileIcon = (path) => (isNote(path) ? "page" : "diagram");
 // Markdown editing uses a separate page. Only persist navigation and layout
 // for this browser tab, never document contents or editor drafts.
 function workspaceSetting(name, snapshot) {
-  const key = "kermode.files.v1." + name;
+  const key = projectKey("kermode.files.v1." + name);
   window.addEventListener("pagehide", () => {
     try {
       sessionStorage.setItem(key, JSON.stringify(snapshot()));
@@ -121,13 +121,60 @@ async function previewDiagram(pane, path, source, open) {
   resize(1);
 }
 
-function setupPreviews(open, edit) {
+function setupPreviews(open, edit, resolveWiki) {
   const bar = $("previewTabs"),
     panes = $("previewPanes");
   const tabs = new Map();
   const restored = workspaceSetting("tabs", () => [...tabs.keys()]);
+  const contents = setupContents();
   let active,
+    side,
     serial = 0;
+  function closeSplit() {
+    if (side) {
+      side.load = null;
+      side.view?.pause();
+      side.pane.replaceChildren();
+      side.pane.removeAttribute("aria-busy");
+      side = null;
+    }
+    $("sidePreview").hidden = true;
+    $("splitView").setAttribute("aria-pressed", "false");
+  }
+  function split(path, hash = "") {
+    if (!active) open(path, hash);
+    if (path === active.path && !side)
+      return projectSearch((p) => split(p), active.path);
+    closeSplit();
+    $("sidePreview").hidden = false;
+    $("splitView").setAttribute("aria-pressed", "true");
+    $("sideTitle").textContent = $("sideTitle").title = path;
+    side = { path, hash, pane: $("sidePane") };
+    load(side, true);
+  }
+  $("splitView").onclick = () => {
+    if (side) closeSplit();
+    else projectSearch((p) => split(p), active.path);
+  };
+  $("closeSplit").onclick = closeSplit;
+  $("swapPreview").onclick = () => {
+    const previous = active.path;
+    const target = side.path;
+    closeSplit();
+    open(target);
+    split(previous);
+  };
+  function remove(path) {
+    if (side?.path === path) closeSplit();
+    const tab = tabs.get(path);
+    if (!tab) return;
+    tab.view?.pause();
+    tab.item.remove();
+    tab.pane.remove();
+    tabs.delete(path);
+    if (tab === active) active = null;
+    labelTabs();
+  }
   function revealTab() {
     if (bar.clientWidth)
       active?.item.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -148,6 +195,7 @@ function setupPreviews(open, edit) {
   }
   function pause() {
     active?.view?.pause();
+    side?.view?.pause();
   }
   window.addEventListener("pagehide", pause);
   function close(tab) {
@@ -236,14 +284,22 @@ function setupPreviews(open, edit) {
         const body = document.createElement("div");
         body.className = "previewBody";
         pane.replaceChildren(body);
+        const follow =
+          tab === side
+            ? async (file, hash, options) => {
+                const target = options?.wiki ? await resolveWiki(file) : file;
+                if (target && side === tab) split(target, hash);
+              }
+            : open;
         const view = isNote(path)
-          ? await previewNote(body, path, data.source, open)
-          : await previewDiagram(body, path, data.source, open);
+          ? await previewNote(body, path, data.source, follow)
+          : await previewDiagram(body, path, data.source, follow);
         if (tab.load !== token || !pane.isConnected) return;
         tab.view = view;
         tab.version = data.version;
       }
-      if (active === tab && tab.hash) tab.view?.anchor?.(tab.hash);
+      if ((active === tab || side === tab) && tab.hash)
+        tab.view?.anchor?.(tab.hash);
     } catch (e) {
       if (tab.load !== token || !pane.isConnected) return;
       tab.view?.pause();
@@ -265,6 +321,10 @@ function setupPreviews(open, edit) {
     } finally {
       if (tab.load === token) {
         tab.load = null;
+        if (active === tab) {
+          contents(tab.view?.content);
+          if (tab.version && tab.hit) find(tab.hit);
+        }
         pane.removeAttribute("aria-busy");
       }
     }
@@ -273,12 +333,15 @@ function setupPreviews(open, edit) {
     const next = path ? tabs.get(path) || add(path) : null;
     const switching = active !== next;
     if (switching && active) {
-      pause();
+      active.hit = null;
+      active.view?.pause();
       active.pane.hidden = true;
       active.button.setAttribute("aria-selected", "false");
       active.button.tabIndex = -1;
     }
     active = next;
+    contents(active?.view?.content);
+    if (!active) closeSplit();
     labelTabs();
     $("previewTools").hidden = !active;
     $("previewWelcome").hidden = !!active;
@@ -290,18 +353,61 @@ function setupPreviews(open, edit) {
     $("previewPath").textContent = $("previewPath").title = path;
     const standalone = $("standalonePreview");
     standalone.hidden = !isNote(path);
-    standalone.href = "/preview?file=" + encodeURIComponent(path) + hash;
+    standalone.href = projectUrl(
+      "/preview?file=" + encodeURIComponent(path) + hash,
+    );
     active.hash = hash;
     if (recheck || (!active.load && (switching || !active.version)))
       load(active, false);
     else if (hash) active.view?.anchor?.(hash);
   }
+  function find(hit) {
+    if (!active) return;
+    if (active.load) {
+      active.hit = hit;
+      return;
+    }
+    active.hit = null;
+    const view = active.view;
+    const text = hit.term.toLowerCase();
+    if (view?.content) {
+      const walker = document.createTreeWalker(
+        view.content,
+        NodeFilter.SHOW_TEXT,
+      );
+      let found;
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (!node.data.toLowerCase().includes(text)) continue;
+        found = node.parentElement;
+        if (--hit.occurrence <= 0) break;
+      }
+      found?.scrollIntoView({ block: "center" });
+      found?.animate(
+        [{ backgroundColor: "#ffde87" }, { backgroundColor: "transparent" }],
+        1800,
+      );
+    } else if (view?.jump && hit.step >= 0) {
+      view.choose(hit.scenario);
+      view.jump(hit.step);
+    }
+    toast("Line " + hit.number + " · " + hit.term);
+  }
   function refresh() {
+    if (side) load(side, true);
     if (active) load(active, true);
   }
   $("reloadPreview").onclick = refresh;
   $("editPreview").onclick = () => edit(active.path);
-  return { show, pause, refresh, path: () => active?.path || "" };
+  return {
+    show,
+    pause,
+    refresh,
+    split,
+    remove,
+    find,
+    path: () => active?.path || "",
+  };
 }
 
 // Fetch folders as they expand. Search and unqualified wiki links share the cache.
@@ -350,6 +456,7 @@ function setupFileTree(browse, open) {
       const b = document.createElement("button");
       b.textContent = name;
       b.title = to || name;
+      b.dataset.folder = to;
       if (to === folder) b.setAttribute("aria-current", "page");
       b.onclick = () => browse(to);
       crumbs.append(b);
@@ -442,6 +549,14 @@ function setupFileTree(browse, open) {
         const label = document.createElement("span");
         label.textContent = entry.name;
         button.append(label);
+        if (!entry.folder) {
+          button.draggable = true;
+          const more = document.createElement("span");
+          more.className = "fileMore";
+          more.title = "File actions";
+          more.setAttribute("aria-hidden", "true");
+          button.append(more);
+        } else button.dataset.folder = child;
         button.onclick = () => {
           cursor = child;
           if (entry.folder) toggle(child);

@@ -6,6 +6,9 @@ let player,
   wantedScenario = 0,
   wantedStep = 0;
 const icons = {
+  split: "M3 4h18v16H3z M12 4v16",
+  contents: "M3 6h1m4 0h13M3 12h1m4 0h10M3 18h1m4 0h13",
+  graph: "M7 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0M23 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0M14 19a3 3 0 1 1-6 0 3 3 0 0 1 6 0M7 6l10 2M5 9l5 7M13 17l5-6",
   sidebar: "M3 4h18v16H3z M9 4v16",
   diagramPlus: "M3 3h6v6H3z M15 15h6v6h-6z M6 9v6q0 3 3 3h6 M14 6h7m-3.5-3.5v7",
   pagePlus: "M5 3h9l5 5v13H5z M14 3v6h5 M9 15h6m-3-3v6",
@@ -103,7 +106,7 @@ function save() {
   try {
     studio.save();
     localStorage.setItem(
-      "draft",
+      projectKey("draft"),
       JSON.stringify({ source: source.value, theme, name: $("name").value }),
     );
   } catch {
@@ -739,7 +742,7 @@ async function start() {
   );
   let draft;
   try {
-    draft = JSON.parse(localStorage.getItem("draft"));
+    draft = JSON.parse(localStorage.getItem(projectKey("draft")));
   } catch {}
   draft = studio.restore(draft);
   theme = Object.hasOwn(colors, draft?.theme) ? draft.theme : "bloom";

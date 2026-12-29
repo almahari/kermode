@@ -12,6 +12,8 @@
     <script src="/importers.js" defer></script>
     <link rel="stylesheet" href="/files.css" />
     <script src="/reader.js" defer></script>
+    <link rel="stylesheet" href="/projects.css" />
+    <script src="/projects.js" defer></script>
     <script src="/workspace.js" defer></script>
     <script src="/files.js" defer></script>
     <script src="/studio.js" defer></script>
@@ -126,6 +128,30 @@
             <i data-icon="next"></i>
           </button>
         </div>
+        <div class="projectBar">
+          <button
+            id="changeProject"
+            title="Switch workspace"
+            aria-label="Switch workspace"
+          >
+            <i data-icon="folder"></i><span id="projectName">Workspace</span
+            ><i data-icon="down"></i>
+          </button>
+          <button
+            id="globalSearch"
+            title="Global search (⌘ / Ctrl + Shift + F)"
+            aria-label="Global search"
+          >
+            <i data-icon="find"></i>
+          </button>
+          <button
+            id="knowledgeGraph"
+            title="Knowledge graph"
+            aria-label="Knowledge graph"
+          >
+            <i data-icon="graph"></i>
+          </button>
+        </div>
         <label class="fileFilter">
           <i data-icon="find"></i>
           <input
@@ -212,7 +238,32 @@
           >
             <i data-icon="locate"></i>
           </button>
+          <button
+            id="parentDiagram"
+            title="Return to parent diagram"
+            aria-label="Return to parent diagram"
+            hidden
+          >
+            <i data-icon="back"></i>
+          </button>
           <span id="previewPath" dir="auto" aria-live="polite"></span>
+          <button
+            id="toggleContents"
+            title="Table of contents"
+            aria-label="Table of contents"
+            hidden
+            aria-expanded="false"
+          >
+            <i data-icon="contents"></i>
+          </button>
+          <button
+            id="splitView"
+            title="Split view"
+            aria-label="Split view"
+            aria-pressed="false"
+          >
+            <i data-icon="split"></i>
+          </button>
           <button
             id="reloadPreview"
             title="Reload saved preview"
@@ -232,20 +283,47 @@
             <i data-icon="edit"></i>Edit
           </button>
         </div>
-        <div id="previewPanes">
-          <div id="previewWelcome">
-            <img src="/bear.png" alt="" width="116" height="116" />
-            <h2>Open a project file</h2>
-            <p>Select a file in the tree to preview it here.</p>
-            <div>
-              <button id="welcomeDiagram">
-                <i data-icon="layers"></i>New diagram
-              </button>
-              <button id="welcomeMarkdown">
-                <i data-icon="page"></i>New Markdown
-              </button>
+        <div id="previewLayout">
+          <nav
+            class="headingList"
+            id="contentsList"
+            aria-label="Table of contents"
+            hidden
+          ></nav>
+          <div id="previewPanes">
+            <div id="previewWelcome">
+              <img src="/bear.png" alt="" width="116" height="116" />
+              <h2>Open a project file</h2>
+              <p>Select a file in the tree to preview it here.</p>
+              <div>
+                <button id="welcomeDiagram">
+                  <i data-icon="layers"></i>New diagram
+                </button>
+                <button id="welcomeMarkdown">
+                  <i data-icon="page"></i>New Markdown
+                </button>
+              </div>
             </div>
           </div>
+          <section id="sidePreview" aria-label="Side preview" hidden>
+            <div class="sideBar">
+              <button
+                id="swapPreview"
+                title="Swap previews"
+                aria-label="Swap previews"
+              >
+                ⇄</button
+              ><strong id="sideTitle"></strong
+              ><button
+                id="closeSplit"
+                title="Close split"
+                aria-label="Close split"
+              >
+                <i data-icon="close"></i>
+              </button>
+            </div>
+            <div id="sidePane" tabindex="0"></div>
+          </section>
         </div>
       </section>
     </section>

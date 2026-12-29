@@ -481,6 +481,7 @@ function createPlayer(root, data, initial = 0, onChange = () => {}, makeLink) {
   restart.onclick = () => jump(0);
   range.oninput = () => seek(+range.value);
   function choose(idx) {
+    if (!data.tours[idx]) return;
     scenario.selectedIndex = idx;
     overviewScenario.selectedIndex = idx;
     tour = data.tours[idx];

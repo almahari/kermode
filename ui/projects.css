@@ -1,0 +1,391 @@
+.projectBar,
+.projectHead,
+.projectFoot,
+.sideBar,
+.graphTools,
+.graphLegend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.projectBar {
+  margin: 0 12px 6px;
+}
+#changeProject {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  background: #ebe9f5;
+  color: #4b406a;
+}
+#projectName,
+.sideBar strong,
+.graphNode :is(strong, small) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#projectName,
+.sideBar strong {
+  flex: 1;
+  text-align: left;
+}
+#changeProject i {
+  flex: none;
+}
+#fileBrowser #changeProject i:last-child {
+  width: 12px;
+}
+#fileEntries .fileMore {
+  margin-left: auto;
+  cursor: pointer;
+  opacity: 0;
+  color: #514876;
+  width: 26px;
+  flex: none;
+  height: 26px;
+  border-radius: 5px;
+  text-align: center;
+}
+.fileMore::after {
+  content: "•••";
+  font-size: 12px;
+  line-height: 26px;
+  letter-spacing: 1px;
+}
+#fileEntries
+  button:is(:hover, :focus, :focus-within, [aria-current])
+  .fileMore {
+  opacity: 1;
+}
+#fileEntries .fileMore:hover {
+  background: #dcd6f8;
+}
+#fileBrowser .dropTarget {
+  background: #e7e0ff;
+  outline: 2px solid #8a67ec;
+  outline-offset: -2px;
+}
+@media (hover: none) {
+  #fileEntries .fileMore {
+    opacity: 1;
+  }
+}
+.projectDialog {
+  font: inherit;
+  width: min(460px, 94vw);
+  max-height: 90dvh;
+  color: #29263d;
+  background: white;
+  border: 1px solid #dedce9;
+  padding: 20px;
+  border-radius: 16px;
+  box-shadow: 0 24px 72px #251c4b2e;
+}
+.projectDialog::backdrop {
+  background: #231d414a;
+}
+.projectHead {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.projectHead h2 {
+  font-size: 18px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.projectHead button {
+  font-size: 21px;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+}
+.projectBody :is(input, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #dcd9e9;
+  background: white;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+}
+.projectBody :is(input, select):focus {
+  outline: 2px solid #bda8ff;
+}
+.projectBody .sourcePath {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  color: #555078;
+}
+.projectBody p {
+  line-height: 1.55;
+}
+.projectFoot {
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+.projectStatus,
+.projectResults small,
+.graphLegend {
+  color: #68627d;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.projectStatus:not(:empty) {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.projectStatus.failed,
+.projectBody .danger {
+  color: #aa1b43;
+}
+.projectBody button.removeFile {
+  color: white;
+  background: #b02a46;
+}
+.projectBody button.removeFile:hover {
+  background: #992039;
+}
+.actionDialog {
+  width: min(320px, 94vw);
+}
+.actionDialog .projectBody button,
+.projectResults button {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  padding: 10px 12px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.projectDialog .projectResults button[aria-current] {
+  color: #5534cf;
+  background: #f1edff;
+}
+.projectResults {
+  max-height: 52dvh;
+  overflow: auto;
+  margin-top: 12px;
+}
+.projectResults button {
+  flex-direction: column;
+  align-items: start;
+  gap: 3px;
+}
+.projectResults small {
+  display: block;
+  margin: 14px 10px 5px;
+}
+.projectResults button strong {
+  display: block;
+  font-size: 13px;
+  max-width: 100%;
+}
+.projectResults button span {
+  font-size: 13px;
+  color: #625f73;
+  font-weight: 400;
+}
+.projectResults mark {
+  background: #ffe7a0;
+  border-radius: 3px;
+}
+.projectResults button:focus-visible {
+  outline: 2px solid #ac90fc;
+  outline-offset: -2px;
+}
+.searchDialog {
+  width: min(660px, 94vw);
+}
+#previewLayout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+#previewPanes {
+  min-width: 0;
+}
+#fileBrowser
+  button:is([aria-pressed="true"], #toggleContents[aria-expanded="true"]),
+#toggleContents[aria-expanded="true"] {
+  background: #eee9ff;
+  color: #5633ba;
+}
+#sidePreview {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid #dcd9e9;
+}
+.sideBar {
+  padding: 3px 8px;
+  background: #f8f8fc;
+  border-bottom: 1px solid #ecebf2;
+  font-size: 13px;
+}
+#sidePane {
+  position: relative;
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+.headingList {
+  flex: 0 0 min(224px, 22vw);
+  padding: 10px 10px 24px;
+  background: #fafafe;
+  border-right: 1px solid #e4e4ed;
+  overflow: auto;
+  min-width: 0;
+}
+.headingList .projectHead {
+  margin: 0 0 6px 10px;
+  font-size: 13px;
+  color: #635c7a;
+}
+#contentsList > button {
+  width: 100%;
+  display: block;
+  height: auto;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 7px 8px 7px calc(10px + var(--level) * 12px);
+  line-height: 1.45;
+  font-size: 13px;
+}
+#contentsList > button[aria-current] {
+  background: #e8e2fc;
+  color: #5130c7;
+}
+.headingList p {
+  font-size: 13px;
+  padding-left: 10px;
+  color: #716d85;
+}
+.graphDialog {
+  width: min(1100px, 96vw);
+}
+.graphViewport {
+  display: flex;
+  height: min(62dvh, 720px);
+  margin-block: 14px;
+  overflow: auto;
+  border-radius: 10px;
+  border: 1px solid #e2dfec;
+  background:
+    radial-gradient(#dcdbea 1px, transparent 1px) 0 0/18px 18px,
+    #fafafe;
+}
+.graphSurface {
+  flex: none;
+  position: relative;
+  margin: auto;
+}
+.graphSurface > svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.graphSurface > svg > path {
+  stroke-linejoin: round;
+  stroke: #a79acb;
+  stroke-width: 1.8;
+  fill: none;
+}
+.graphNode {
+  position: absolute;
+  width: 184px;
+  height: 52px;
+  justify-content: flex-start;
+  background: white;
+  border: 1px solid #d3c9f2;
+  box-shadow: 0 2px 6px #251d4b0a;
+  border-left: 4px solid #8960e6;
+  text-align: left;
+  padding-inline: 10px;
+}
+.graphNode span {
+  min-width: 0;
+}
+.graphNode strong {
+  font-size: 13px;
+}
+.graphNode small {
+  font-size: 12px;
+  color: #747088;
+  margin-top: 3px;
+}
+.graphNode.note {
+  border-left-color: #4180b7;
+}
+.graphNode i {
+  flex: none;
+  color: #7953d9;
+}
+.graphNode.note i {
+  color: #3374aa;
+}
+.graphNode.muted {
+  opacity: 0.46;
+}
+.graphLegend {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.graphLegend span::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 3px;
+  background: #4180b7;
+}
+.graphLegend span + span::before {
+  background: #8960e6;
+}
+.graphLegend small {
+  font-size: inherit;
+  margin-left: auto;
+}
+@media (max-width: 900px) {
+  .headingList {
+    position: absolute;
+    z-index: 6;
+    inset: 0 auto 0 0;
+    width: min(265px, 80%);
+    box-shadow: 6px 0 18px #30264715;
+  }
+  main:has(> .headingList) {
+    position: relative;
+  }
+}
+@media (max-width: 720px) {
+  #previewLayout {
+    flex-direction: column;
+  }
+  #sidePreview {
+    border-left: 0;
+    border-top: 1px solid #dcd9e9;
+  }
+  #fileBrowser #previewTools {
+    gap: 0;
+    padding-inline: 4px;
+  }
+  #fileBrowser #previewTools button {
+    padding-inline: 6px;
+  }
+  .projectBody :is(input, select) {
+    font-size: 16px;
+  }
+}
